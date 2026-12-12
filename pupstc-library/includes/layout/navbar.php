@@ -1,4 +1,4 @@
-<?php $pageTitle = $pageTitle ?? ""; ?>
+<?php $page = $page ?? ""; ?>
 
 <style>
   .navbar {
