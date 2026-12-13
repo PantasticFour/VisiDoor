@@ -4,6 +4,8 @@
 require_once "../../config.php";
 $page = "Admin Dashboard";
 
+require_once INCLUDES_DIR . "/db/db.php";
+
 // FIXME: name after login system is working
 $name = "bob";
 ?>

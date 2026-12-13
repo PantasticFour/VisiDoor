@@ -29,3 +29,8 @@ define("DB_HOST", $localConfig["db_host"] ?? "localhost");
 define("DB_NAME", $localConfig["db_name"] ?? "visidoor");
 define("DB_USER", $localConfig["db_user"] ?? "postgres");
 define("DB_PASS", $localConfig["db_pass"] ?? "");
+
+define("DB_ADMIN_HOST", $localConfig["db_admin_host"] ?? "localhost");
+define("DB_ADMIN_NAME", $localConfig["db_admin_name"] ?? "visidoor");
+define("DB_ADMIN_USER", $localConfig["db_admin_user"] ?? "postgres");
+define("DB_ADMIN_PASS", $localConfig["db_admin_pass"] ?? "");
