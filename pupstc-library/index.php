@@ -5,6 +5,7 @@ $page = "Home";
 
 require_once INCLUDES_DIR . "/db/db.php";
 require_once INCLUDES_DIR . "/db/crud-manager.php";
+require_once INCLUDES_DIR . "/table-helpers.php";
 
 $pdo = $pdo ?? "";
 $crud = new CrudManager($pdo);
@@ -45,7 +46,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["login_submit"])) {
   $loginError = "Invalid username or password.";
 }
 
-$recentVisitors = $crud->getRecentVisitors();
+$visitors = $crud->getRecentVisitors(tbl_get());
 ?>
 
 <!doctype html>
@@ -258,45 +259,50 @@ $recentVisitors = $crud->getRecentVisitors();
               <table class="table table-bordered visitor-table mb-0">
                 <thead>
                   <tr>
-                    <th>Name</th>
-                    <th>Program</th>
-                    <th>Section</th>
-                    <th>Time In</th>
+                    <?= tbl_th(
+                      "Name",
+                      "full_name",
+                      $visitors,
+                      "",
+                      "recent-visitors-title",
+                    ) ?>
+                    <?= tbl_th(
+                      "Program",
+                      "program",
+                      $visitors,
+                      "",
+                      "recent-visitors-title",
+                    ) ?>
+                    <?= tbl_th(
+                      "Section",
+                      "section",
+                      $visitors,
+                      "",
+                      "recent-visitors-title",
+                    ) ?>
+                    <?= tbl_th(
+                      "Time In",
+                      "time_in",
+                      $visitors,
+                      "",
+                      "recent-visitors-title",
+                    ) ?>
                   </tr>
                 </thead>
                 <tbody id="visitorTableBody">
-                  <!--TODO: make ts prettier-->
-                  <?php foreach ($recentVisitors as $visitor): ?>
+                  <?php foreach ($visitors["rows"] as $visitor): ?>
                   <tr>
-                    <td><?= $visitor["full_name"] ?></td>
-                    <td><?= $visitor["program"] ?></td>
-                    <td><?= $visitor["section"] ?></td>
-                    <td><?= $visitor["time_in"] ?></td>
+                    <td><?= h($visitor["full_name"]) ?></td>
+                    <td><?= h($visitor["program"]) ?></td>
+                    <td><?= h($visitor["section"]) ?></td>
+                    <td><?= h($visitor["time_in"]) ?></td>
                   </tr>
                   <?php endforeach; ?>
                 </tbody>
               </table>
             </div>
 
-            <!--TODO: pagination-->
-            <div class="d-flex justify-content-end gap-2 mt-1">
-              <button
-                class="pagination-btn"
-                type="button"
-                aria-label="Previous page"
-                disabled
-              >
-                &#9664;
-              </button>
-              <button
-                class="pagination-btn"
-                type="button"
-                aria-label="Next page"
-                disabled
-              >
-                &#9654;
-              </button>
-            </div>
+            <?= tbl_pager($visitors, "", "recent-visitors-title", "visitors") ?>
           </div>
         </div>
       </div>

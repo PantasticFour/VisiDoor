@@ -30,27 +30,27 @@ body {
 
 /* Dashboard Navigation Tabs */
 .dashboard-tabs {
-    border-bottom: 2px solid #dee2e6;
+  border-bottom: 2px solid #dee2e6;
 }
 
 .dashboard-tabs .nav-link {
-    color: #555;
-    font-weight: 500;
-    border: none;
-    border-bottom: 3px solid transparent;
-    border-radius: 0;
-    padding: 12px 20px;
+  color: #555;
+  font-weight: 500;
+  border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  padding: 12px 20px;
 }
 
 .dashboard-tabs .nav-link:hover {
-    color: #a52222;
-    border-bottom-color: #e5baba;
+  color: #a52222;
+  border-bottom-color: #e5baba;
 }
 
 .dashboard-tabs .nav-link.active {
-    color: #a52222;
-    background-color: transparent;
-    border-bottom: 3px solid #a52222;
+  color: #a52222;
+  background-color: transparent;
+  border-bottom: 3px solid #a52222;
 }
 
 /* Summary Cards */
@@ -211,17 +211,35 @@ body {
 
 /* Change Log */
 .change-log-section {
-    margin-bottom: 1.5rem;
+  margin-bottom: 1.5rem;
 }
 
 .change-log-section .text-muted {
-    margin-bottom: 1.25rem;
+  margin-bottom: 1.25rem;
 }
 
 .change-log-section .table {
-    vertical-align: middle;
+  vertical-align: middle;
 }
 
 .change-log-section th {
-    white-space: nowrap;
+  white-space: nowrap;
+}
+
+/* Sortable headers + link-style pagination buttons */
+.visitor-table th a.sort-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.visitor-table th a.sort-link:hover {
+  color: var(--pup-red);
+}
+
+a.pagination-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
 }

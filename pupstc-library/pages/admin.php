@@ -2,9 +2,9 @@
 // TODO: session thingie
 session_start();
 
-if (empty($_SESSION['admin_user'])) {
-    header('Location: ../index.php');
-    exit;
+if (empty($_SESSION["admin_user"])) {
+  header("Location: ../index.php");
+  exit();
 }
 
 require_once "../../config.php";
@@ -12,6 +12,7 @@ $page = "Admin Dashboard";
 
 require_once INCLUDES_DIR . "/db/db.php";
 require_once INCLUDES_DIR . "/db/crud-manager.php";
+require_once INCLUDES_DIR . "/table-helpers.php";
 
 $pdo = $pdo ?? "";
 $crud = new CrudManager($pdo);
@@ -168,5 +169,12 @@ $name = $_SESSION["admin_user"]["username"];
     </div>
 
     <script src="<?= BS_JS ?>" ></script>
+    <script>
+      // Reopen the tab named in the URL hash (sort/filter/page links carry it).
+      const tab = [...document.querySelectorAll("[data-bs-target]")].find(
+        (b) => b.dataset.bsTarget === location.hash,
+      );
+      if (tab) bootstrap.Tab.getOrCreateInstance(tab).show();
+    </script>
   </body>
 </html>

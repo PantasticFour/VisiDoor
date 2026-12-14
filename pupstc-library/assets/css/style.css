@@ -113,3 +113,33 @@ body {
   background-color: #811919;
   color: #fff;
 }
+
+/* Sortable headers + pagination footer */
+.visitor-table th a.sort-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.visitor-table th a.sort-link:hover {
+  color: #b90000;
+}
+
+.table-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 11px;
+  color: #555;
+}
+
+.pagination-controls {
+  display: flex;
+  gap: 7px;
+}
+
+a.pagination-btn {
+  display: inline-block;
+  text-decoration: none;
+}

@@ -1,90 +1,81 @@
+<?php
+$p = "c_";
+$hash = "change-log";
+$f = tbl_get();
+$cl = $crud->getChangeLogs($f, $p);
+$ops = ["INSERT" => "Created", "UPDATE" => "Updated", "DELETE" => "Deleted"];
+?>
 <div class="content-panel change-log-section">
 
   <h2 class="panel-title">Change Log</h2>
-  <!-- Change Log Filters -->
-  <div class="row g-2 filter-row">
+
+  <!-- Change Log Filters (GET; keeps current sort) -->
+  <form method="GET" action="?#<?= $hash ?>" class="row g-2 filter-row">
+    <input type="hidden" name="<?= $p ?>sort" value="<?= h($cl["sort"]) ?>" />
+    <input type="hidden" name="<?= $p ?>dir" value="<?= h($cl["dir"]) ?>" />
 
     <div class="col-12 col-sm-4 col-md-3">
       <input
         type="search"
+        name="<?= $p ?>q"
+        value="<?= h($f[$p . "q"] ?? "") ?>"
         class="form-control filter-control"
         placeholder="Search Activity"
+        onsearch="this.form.submit()"
       />
     </div>
 
     <div class="col-12 col-sm-4 col-md-2">
-      <input type="date" class="form-control filter-control" />
+      <input
+        type="date"
+        name="<?= $p ?>date"
+        value="<?= h($f[$p . "date"] ?? "") ?>"
+        class="form-control filter-control"
+        onchange="this.form.submit()"
+      />
     </div>
 
     <div class="col-12 col-sm-4 col-md-3">
-      <select class="form-select filter-control">
-        <option selected disabled>Activity Type</option>
-        <option>Created</option>
-        <option>Updated</option>
-        <option>Deleted</option>
+      <select name="<?= $p ?>op" class="form-select filter-control" onchange="this.form.submit()">
+        <option value="">All Activity Types</option>
+        <?php foreach ($ops as $val => $label): ?>
+        <option value="<?= $val ?>" <?= ($f[$p . "op"] ?? "") === $val
+  ? "selected"
+  : "" ?>><?= $label ?></option>
+        <?php endforeach; ?>
       </select>
     </div>
-
-  </div>
+  </form>
 
   <!-- Change Log Table -->
   <div class="table-responsive">
     <table class="table table-bordered visitor-table mb-0">
-
       <thead>
         <tr>
-          <th>Date & Time</th>
-          <th>User</th>
-          <th>Activity</th>
-          <th>Description</th>
+          <?= tbl_th("Date & Time", "changed_at", $cl, $p, $hash) ?>
+          <?= tbl_th("Table", "table_name", $cl, $p, $hash) ?>
+          <?= tbl_th("Activity", "operation", $cl, $p, $hash) ?>
+          <?= tbl_th("Description", "action", $cl, $p, $hash) ?>
         </tr>
       </thead>
 
       <tbody>
+        <?php foreach ($cl["rows"] as $log): ?>
         <tr>
-          <td>December 12, 2026 - 10:30 AM</td>
-          <td>Admin</td>
-          <td>Updated</td>
-          <td>Student information updated.</td>
+          <td><?= h(
+            (new DateTime($log["changed_at"]))->format("F j, Y - g:i A"),
+          ) ?></td>
+          <td><?= h($log["table_name"]) ?></td>
+          <td><?= h($ops[$log["operation"]] ?? $log["operation"]) ?></td>
+          <td class="text-break"><?= h($log["action"]) ?></td>
         </tr>
-
-        <tr>
-          <td>December 12, 2026 - 9:45 AM</td>
-          <td>Librarian</td>
-          <td>Deleted</td>
-          <td>Visitor record deleted.</td>
-        </tr>
-
-        <tr>
-          <td>December 11, 2026 - 3:20 PM</td>
-          <td>Admin</td>
-          <td>Created</td>
-          <td>New student record added.</td>
-        </tr>
-
-        <tr>
-          <td>December 10, 2026 - 1:15 PM</td>
-          <td>Librarian</td>
-          <td>Updated</td>
-          <td>Visitor attendance record modified.</td>
-        </tr>
+        <?php endforeach; ?>
+        <?php if (!$cl["rows"]): ?>
+        <tr><td colspan="4" class="text-center text-muted">No records found.</td></tr>
+        <?php endif; ?>
       </tbody>
-
     </table>
   </div>
 
-  <!-- Pagination Placeholder -->
-  <div class="table-footer">
-    <span>Showing change log records</span>
-
-    <div class="pagination-controls">
-      <button class="pagination-btn" type="button" disabled>
-        &#9664;
-      </button>
-
-      <button class="pagination-btn" type="button" disabled>
-        &#9654;
-      </button>
-    </div>
-  </div>
+  <?= tbl_pager($cl, $p, $hash, "changes") ?>
 </div>
