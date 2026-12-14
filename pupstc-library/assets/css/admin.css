@@ -261,3 +261,72 @@ a.pagination-btn {
 .year-btn:hover {
   background-color: #811919;
 }
+
+/* Create Account Section */
+.account-section {
+    padding: 1.5rem;
+}
+
+.account-header {
+    margin-bottom: 1.5rem;
+}
+
+.account-header .text-muted {
+    margin-bottom: 0;
+}
+
+/* Account Form Card */
+.account-form-card {
+    background-color: #fff;
+    border: 1px solid #dee2e6;
+    border-radius: 12px;
+    padding: 2rem;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.account-form-icon {
+    width: 55px;
+    height: 55px;
+    background-color: #f8eaea;
+    color: #a52222;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    margin: 0 auto 1rem;
+}
+
+.account-form-card h3 {
+    font-size: 1.35rem;
+    font-weight: 600;
+}
+
+.account-form-card .form-label {
+    font-weight: 500;
+    margin-bottom: 0.5rem;
+}
+
+.account-input {
+    min-height: 45px;
+    border-radius: 7px;
+}
+
+.account-input:focus {
+    border-color: #a52222;
+    box-shadow: 0 0 0 0.2rem rgba(165, 34, 34, 0.12);
+}
+
+/* Create Account Button */
+.create-account-btn {
+    background-color: #a52222;
+    color: #fff;
+    min-height: 45px;
+    border-radius: 7px;
+    font-weight: 500;
+}
+
+.create-account-btn:hover {
+    background-color: #851b1b;
+    color: #fff;
+}
