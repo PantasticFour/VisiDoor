@@ -78,6 +78,12 @@
           </div>
 
           <div class="modal-body">
+            <?php if (!empty($loginError)): ?>
+            <div class="alert alert-danger py-2 small" role="alert">
+              <?= htmlspecialchars($loginError, ENT_QUOTES, "UTF-8") ?>
+            </div>
+            <?php endif; ?>
+
             <form
               id="loginForm"
               method="POST"
@@ -92,6 +98,7 @@
                   id="adminUsername"
                   placeholder="Enter username"
                   name="username"
+                  value="<?= htmlspecialchars($loginUser ?? "", ENT_QUOTES, "UTF-8") ?>"
                   required
                 />
               </div>
@@ -104,6 +111,7 @@
                   id="adminPassword"
                   placeholder="Enter password"
                   name="password"
+                  autocomplete="current-password"
                   required
                 />
               </div>

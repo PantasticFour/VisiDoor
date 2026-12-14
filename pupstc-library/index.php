@@ -12,6 +12,7 @@ $crud = new CrudManager($pdo);
 
 $flashSuccess = null;
 $flashError = null;
+$loginError = null;
 
 if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["visitor_submit"])) {
   try {
@@ -33,17 +34,23 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["visitor_submit"])) {
 }
 
 if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["login_submit"])) {
-  $user = $crud->login(
-    trim($_POST["username"] ?? ""),
-    $_POST["password"] ?? "",
-  );
-  if ($user !== null) {
-    session_regenerate_id(true);
-    $_SESSION["admin_user"] = $user;
-    header("Location: pages/admin.php");
-    exit();
+  $loginUser = trim($_POST["username"] ?? "");
+  $loginPass = $_POST["password"] ?? "";
+  try {
+    $user = $crud->login($loginUser, $loginPass);
+    if ($user !== null) {
+      session_regenerate_id(true);
+      $_SESSION["admin_user"] = $user;
+      header("Location: pages/admin.php");
+      exit();
+    }
+    // Generic on purpose: naming which field is wrong lets attackers guess usernames.
+    $loginError = $loginUser === "" || $loginPass === ""
+      ? "Enter both username and password."
+      : "Incorrect username or password.";
+  } catch (PDOException $e) {
+    $loginError = "Can't reach the server right now. Try again in a moment.";
   }
-  $loginError = "Invalid username or password.";
 }
 
 $visitors = $crud->getRecentVisitors(tbl_get());
@@ -309,5 +316,11 @@ $visitors = $crud->getRecentVisitors(tbl_get());
     </div>
 
     <script src="<?= BS_JS ?>" ></script>
+    <?php if ($loginError): ?>
+    <script>
+      new bootstrap.Modal("#adminLoginModal").show();
+      document.getElementById("adminPassword").focus();
+    </script>
+    <?php endif; ?>
   </body>
 </html>
