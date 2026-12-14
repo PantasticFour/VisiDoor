@@ -31,7 +31,7 @@
      $yearLevel = (int) $parts[0];
      $section = (int) $parts[1];
 
-     $sql = 'CALL public.sp_log_visitor(
+     $sql = 'CALL sp_log_visitor(
                :student_id,
                :first_name,
                :last_name,
@@ -67,5 +67,55 @@
        "monthly_visits" => 0,
      ];
      return $metrics;
+   }
+
+   public function createAccount(
+     string $username,
+     string $email,
+     string $password,
+   ): void {
+     if (strlen($password) < 8) {
+       throw new InvalidArgumentException(
+         "Password must be at least 8 characters.",
+       );
+     }
+
+     $hash = password_hash($password, PASSWORD_DEFAULT);
+     if ($hash === false) {
+       throw new RuntimeException("Failed to hash password.");
+     }
+
+     $stmt = $this->pdo->prepare(
+       "CALL sp_create_account(:username, :email, :hashed_password)",
+     );
+     $stmt->execute([
+       ":username" => $username,
+       ":email" => $email,
+       ":hashed_password" => $hash,
+     ]);
+   }
+
+   public function login(string $username, string $password): ?array {
+     if ($username === "" || $password === "") {
+       return null;
+     }
+
+     $stmt = $this->pdo->prepare(
+       "SELECT account_id, username, hashed_password FROM accounts WHERE username = :username LIMIT 1",
+     );
+     $stmt->execute([":username" => $username]);
+     $account = $stmt->fetch();
+
+     if (
+       !$account ||
+       !password_verify($password, $account["hashed_password"])
+     ) {
+       return null;
+     }
+
+     return [
+       "account_id" => (int) $account["account_id"],
+       "username" => $account["username"],
+     ];
    }
  }

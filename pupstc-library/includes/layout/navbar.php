@@ -44,7 +44,7 @@
       />
     </a>
 
-    <?php if ($page === "Home"): ?>
+    <?php if ($page === "Home" && !isset($_SESSION["admin_user"])): ?>
     <button
       class="btn admin-btn rounded"
       type="button"
@@ -78,16 +78,20 @@
           </div>
 
           <div class="modal-body">
-            <form id="loginForm">
+            <form
+              id="loginForm"
+              method="POST"
+            >
               <div class="mb-3">
                 <label for="adminUsername" class="form-label"
-                  >Username / Email</label
+                  >Username</label
                 >
                 <input
                   type="text"
                   class="form-control"
                   id="adminUsername"
                   placeholder="Enter username"
+                  name="username"
                   required
                 />
               </div>
@@ -99,16 +103,30 @@
                   class="form-control"
                   id="adminPassword"
                   placeholder="Enter password"
+                  name="password"
                   required
                 />
               </div>
 
-              <button type="submit" class="btn login-btn w-100">LOGIN</button>
+              <button
+                type="submit"
+                class="btn login-btn w-100"
+                name="login_submit"
+              >LOGIN
+              </button>
             </form>
           </div>
         </div>
       </div>
     </div>
+    <?php endif; ?>
+
+    <?php if ($page == "Admin Dashboard" && isset($_SESSION["admin_user"])): ?>
+    <form method="POST" action="<?= BASE_URL ?>/pages/logout.php" class="m-0">
+      <button class="btn admin-btn rounded" type="submit" aria-label="Logout">
+        <i class="fa-solid fa-right-from-bracket"></i>
+      </button>
+    </form>
     <?php endif; ?>
   </div>
 </div>

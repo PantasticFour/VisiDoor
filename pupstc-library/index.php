@@ -1,4 +1,5 @@
 <?php
+session_start();
 require_once "../config.php";
 $page = "Home";
 
@@ -11,7 +12,7 @@ $crud = new CrudManager($pdo);
 $flashSuccess = null;
 $flashError = null;
 
-if ($_SERVER["REQUEST_METHOD"] === "POST") {
+if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["visitor_submit"])) {
   try {
     $crud->logVisitor(
       trim($_POST["student_id"] ?? ""),
@@ -28,6 +29,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
   } catch (PDOException $e) {
     $flashError = $e->getMessage();
   }
+}
+
+if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["login_submit"])) {
+  $user = $crud->login(
+    trim($_POST["username"] ?? ""),
+    $_POST["password"] ?? "",
+  );
+  if ($user !== null) {
+    session_regenerate_id(true);
+    $_SESSION["admin_user"] = $user;
+    header("Location: pages/admin.php");
+    exit();
+  }
+  $loginError = "Invalid username or password.";
 }
 
 $recentVisitors = $crud->getRecentVisitors();
@@ -219,7 +234,11 @@ $recentVisitors = $crud->getRecentVisitors();
               </div>
 
               <div class="text-center">
-                <button type="submit" class="btn submit-btn">SUBMIT</button>
+                <button
+                  type="submit"
+                  class="btn submit-btn"
+                  name="visitor_submit"
+                >SUBMIT</button>
               </div>
             </form>
           </div>

@@ -1,5 +1,11 @@
 <?php
 // TODO: session thingie
+session_start();
+
+if (empty($_SESSION['admin_user'])) {
+    header('Location: ../index.php');
+    exit;
+}
 
 require_once "../../config.php";
 $page = "Admin Dashboard";
@@ -10,8 +16,26 @@ require_once INCLUDES_DIR . "/db/crud-manager.php";
 $pdo = $pdo ?? "";
 $crud = new CrudManager($pdo);
 
-// FIXME: name after login system is working
-$name = "bob";
+$accountSuccess = null;
+$accountError = null;
+
+if (
+  $_SERVER["REQUEST_METHOD"] === "POST" &&
+  ($_POST["action"] ?? "") === "create_account"
+) {
+  try {
+    $crud->createAccount(
+      trim($_POST["username"] ?? ""),
+      trim($_POST["email"] ?? ""),
+      $_POST["password"] ?? "",
+    );
+    $accountSuccess = "Account created.";
+  } catch (Throwable $e) {
+    $accountError = $e->getMessage();
+  }
+}
+
+$name = $_SESSION["admin_user"]["username"];
 ?>
 
 <!doctype html>
@@ -19,6 +43,7 @@ $name = "bob";
   <head>
     <?php include INCLUDES_DIR . "/layout/head.php"; ?>
     <link rel="stylesheet" href="<?= ASSETS_DIR ?>/css/admin.css" />
+    <link rel="stylesheet" href="<?= FA_CSS ?>" />
   </head>
 
   <body>
@@ -26,7 +51,6 @@ $name = "bob";
 
     <div class="container-fluid dashboard-container">
       <div class="welcome-section">
-        <!--FIXME: name after login system is working-->
         <h1>Welcome <?= $name ?></h1>
       </div>
 
@@ -77,6 +101,21 @@ $name = "bob";
             Change Log
           </button>
         </li>
+
+        <li class="nav-item" role="presentation">
+          <button
+            class="nav-link"
+            id="create-account-tab"
+            data-bs-toggle="tab"
+            data-bs-target="#create-account"
+            type="button"
+            role="tab"
+            aria-controls="create-account"
+            aria-selected="false"
+          >
+            Create Account
+          </button>
+        </li>
       </ul>
 
         <div class="tab-content" id="dashboardTabsContent">
@@ -113,6 +152,18 @@ $name = "bob";
         >
           <?php include INCLUDES_DIR . "/tab-contents/change-logs.php"; ?>
         </div>
+
+        <!-- CREATE ACCOUNT TAB -->
+        <div
+          class="tab-pane fade"
+          id="create-account"
+          role="tabpanel"
+          aria-labelledby="create-account-tab"
+          tabindex="0"
+        >
+          <?php include INCLUDES_DIR . "/tab-contents/create-account.php"; ?>
+        </div>
+
       </div>
     </div>
 
