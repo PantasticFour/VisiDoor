@@ -3,6 +3,12 @@ require_once "../config.php";
 $page = "Home";
 
 require_once INCLUDES_DIR . "/db/db.php";
+require_once INCLUDES_DIR . "/db/crud-manager.php";
+
+$pdo = $pdo ?? "";
+$crud = new CrudManager($pdo);
+
+$recentVisitors = $crud->getRecentVisitors();
 ?>
 
 <!doctype html>
@@ -190,11 +196,20 @@ require_once INCLUDES_DIR . "/db/db.php";
                   </tr>
                 </thead>
                 <tbody id="visitorTableBody">
-                  <!-- insert recent visitors taken from DB thingie here -->
+                  <!--TODO: make ts prettier-->
+                  <?php foreach ($recentVisitors as $visitor): ?>
+                  <tr>
+                    <td><?= $visitor["full_name"] ?></td>
+                    <td><?= $visitor["program"] ?></td>
+                    <td><?= $visitor["section"] ?></td>
+                    <td><?= $visitor["time_in"] ?></td>
+                  </tr>
+                  <?php endforeach; ?>
                 </tbody>
               </table>
             </div>
 
+            <!--TODO: pagination-->
             <div class="d-flex justify-content-end gap-2 mt-1">
               <button
                 class="pagination-btn"
