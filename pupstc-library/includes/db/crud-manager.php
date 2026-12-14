@@ -163,6 +163,22 @@
     ]);
   }
 
+  // Latest known details for a student, or null. Kiosk role already has SELECT on these tables.
+  public function findStudent(string $studentId): ?array {
+    $stmt = $this->pdo->prepare(
+      "SELECT s.first_name, s.middle_name, s.last_name, s.suffix, s.student_email,
+              p.abbr, e.year_level || '-' || e.section AS year_section
+       FROM students s
+       LEFT JOIN student_enrollments e ON e.visitor_id = s.visitor_id
+       LEFT JOIN programs p ON p.program_id = e.program_id
+       WHERE s.student_id = :id
+       ORDER BY e.academic_year_id DESC NULLS LAST
+       LIMIT 1",
+    );
+    $stmt->execute([":id" => $studentId]);
+    return $stmt->fetch() ?: null;
+  }
+
   public function getMetrics() {
     $stmt = $this->pdo->query("SELECT * FROM fn_get_overview_metrics()");
     $metrics = $stmt->fetch() ?: [

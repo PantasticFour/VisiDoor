@@ -10,6 +10,22 @@ require_once INCLUDES_DIR . "/table-helpers.php";
 $pdo = $pdo ?? "";
 $crud = new CrudManager($pdo);
 
+// Autofill lookup (fetch from the visitor form). Read-only.
+if (isset($_GET["lookup_student"])) {
+  header("Content-Type: application/json");
+  $id = trim($_GET["lookup_student"]);
+  if (!preg_match('/^[0-9]{4}-[0-9]{5}-ST-[01]$/', $id)) {
+    http_response_code(422);
+    exit(json_encode(["error" => "Use the format 2024-00001-ST-0."]));
+  }
+  try {
+    exit(json_encode(["student" => $crud->findStudent($id)]));
+  } catch (PDOException $e) {
+    http_response_code(500);
+    exit(json_encode(["error" => "Can't reach the server right now. Try again."]));
+  }
+}
+
 $flashSuccess = null;
 $flashError = null;
 $loginError = null;
@@ -47,7 +63,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["login_submit"])) {
     // Generic on purpose: naming which field is wrong lets attackers guess usernames.
     $loginError = $loginUser === "" || $loginPass === ""
       ? "Enter both username and password."
-      : "Incorrect username or password.";
+      : "Incorrect username or password. Check spelling and make sure Caps Lock is off.";
   } catch (PDOException $e) {
     $loginError = "Can't reach the server right now. Try again in a moment.";
   }
@@ -100,13 +116,20 @@ $visitors = $crud->getRecentVisitors(tbl_get());
                 <label for="studentID" class="form-label">
                   Student Number <span class="text-danger">*</span>
                 </label>
-                <input
-                  type="text"
-                  class="form-control"
-                  id="studentID"
-                  name="student_id"
-                  required
-                />
+                <div class="input-group">
+                  <input
+                    type="text"
+                    class="form-control"
+                    id="studentID"
+                    name="student_id"
+                    placeholder="2024-00001-ST-0"
+                    required
+                  />
+                  <button type="button" class="btn btn-outline-secondary" id="lookupBtn">
+                    Check
+                  </button>
+                </div>
+                <div id="lookupMsg" class="form-text" role="status"></div>
               </div>
 
               <div class="row g-2">
@@ -238,7 +261,7 @@ $visitors = $crud->getRecentVisitors(tbl_get());
 
               <div class="mb-4">
                 <label for="email" class="form-label">Email (optional)</label>
-                <input type="email" class="form-control" id="email" />
+                <input type="email" class="form-control" id="email" name="student_email" />
               </div>
 
               <div class="text-center">
@@ -316,6 +339,34 @@ $visitors = $crud->getRecentVisitors(tbl_get());
     </div>
 
     <script src="<?= BS_JS ?>" ></script>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const fields = {
+        first_name: "firstName", middle_name: "middleName", last_name: "lastName",
+        suffix: "suffix", student_email: "email", abbr: "program", year_section: "section",
+      };
+      $("lookupBtn").addEventListener("click", async () => {
+        const msg = $("lookupMsg");
+        const id = $("studentID").value.trim();
+        msg.className = "form-text";
+        msg.textContent = "Checking...";
+        try {
+          const res = await fetch("?lookup_student=" + encodeURIComponent(id));
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error);
+          if (!data.student) {
+            msg.textContent = "No record yet. Fill in the form to register.";
+            return;
+          }
+          for (const [key, el] of Object.entries(fields)) $(el).value = data.student[key] ?? "";
+          msg.className = "form-text text-success";
+          msg.textContent = "Welcome back! Details filled in. Check them, then pick a purpose.";
+        } catch (err) {
+          msg.className = "form-text text-danger";
+          msg.textContent = err.message || "Lookup failed. Try again.";
+        }
+      });
+    </script>
     <?php if ($loginError): ?>
     <script>
       new bootstrap.Modal("#adminLoginModal").show();
