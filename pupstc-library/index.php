@@ -28,7 +28,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["visitor_submit"])) {
       trim($_POST["student_email"] ?? "") ?: null,
     );
     $flashSuccess = "Visitor logged.";
-  } catch (PDOException $e) {
+  } catch (InvalidArgumentException | PDOException $e) {
     $flashError = $e->getMessage();
   }
 }

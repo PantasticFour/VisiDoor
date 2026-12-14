@@ -149,8 +149,7 @@
               :student_email
           )';
 
-    $stmt = $this->pdo->prepare($sql);
-    $stmt->execute([
+    $this->callProc($sql, [
       ":student_id" => $studentId,
       ":first_name" => $firstName,
       ":last_name" => $lastName,
@@ -190,14 +189,14 @@
       throw new RuntimeException("Failed to hash password.");
     }
 
-    $stmt = $this->pdo->prepare(
+    $this->callProc(
       "CALL sp_create_account(:username, :email, :hashed_password)",
+      [
+        ":username" => $username,
+        ":email" => $email,
+        ":hashed_password" => $hash,
+      ],
     );
-    $stmt->execute([
-      ":username" => $username,
-      ":email" => $email,
-      ":hashed_password" => $hash,
-    ]);
   }
 
   public function getAcademicYears(): array {
@@ -208,47 +207,25 @@
       ->fetchAll();
   }
 
-  // Atomic: the kiosk (sp_log_visitor) must never see zero or two current years.
-  public function setCurrentAcademicYear(int $id): void {
-    $this->pdo->beginTransaction();
+  // Validation lives in the stored procedures; P0001 = their RAISE EXCEPTION.
+  private function callProc(string $sql, array $params): void {
     try {
-      $this->pdo->exec(
-        "UPDATE academic_years SET is_current = FALSE WHERE is_current",
-      );
-      $stmt = $this->pdo->prepare(
-        "UPDATE academic_years SET is_current = TRUE WHERE academic_year_id = :id",
-      );
-      $stmt->execute([":id" => $id]);
-      if ($stmt->rowCount() !== 1) {
-        throw new InvalidArgumentException("Academic year not found.");
+      $this->pdo->prepare($sql)->execute($params);
+    } catch (PDOException $e) {
+      if ($e->getCode() === "P0001") {
+        preg_match('/ERROR:\s+(.+)/', $e->errorInfo[2] ?? "", $m);
+        throw new InvalidArgumentException($m[1] ?? $e->getMessage());
       }
-      $this->pdo->commit();
-    } catch (Throwable $e) {
-      $this->pdo->rollBack();
       throw $e;
     }
   }
 
+  public function setCurrentAcademicYear(int $id): void {
+    $this->callProc("CALL sp_set_current_academic_year(:id)", [":id" => $id]);
+  }
+
   public function addAcademicYear(string $year): void {
-    if (
-      !preg_match('/^(\d{4})-(\d{4})$/', $year, $m) ||
-      (int) $m[2] !== (int) $m[1] + 1
-    ) {
-      throw new InvalidArgumentException(
-        "Use the format 2027-2028 (consecutive years).",
-      );
-    }
-    try {
-      $stmt = $this->pdo->prepare(
-        "INSERT INTO academic_years (academic_year, is_current) VALUES (:y, FALSE)",
-      );
-      $stmt->execute([":y" => $year]);
-    } catch (PDOException $e) {
-      if ($e->getCode() === "23505") {
-        throw new InvalidArgumentException("$year already exists.");
-      }
-      throw $e;
-    }
+    $this->callProc("CALL sp_add_academic_year(:y)", [":y" => $year]);
   }
 
   public function login(string $username, string $password): ?array {
