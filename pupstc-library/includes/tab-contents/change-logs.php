@@ -55,23 +55,26 @@ $ops = ["INSERT" => "Created", "UPDATE" => "Updated", "DELETE" => "Deleted"];
           <?= tbl_th("Date & Time", "changed_at", $cl, $p, $hash) ?>
           <?= tbl_th("Table", "table_name", $cl, $p, $hash) ?>
           <?= tbl_th("Activity", "operation", $cl, $p, $hash) ?>
+          <th>User</th>
           <?= tbl_th("Description", "action", $cl, $p, $hash) ?>
         </tr>
       </thead>
 
       <tbody>
         <?php foreach ($cl["rows"] as $log): ?>
+        <?php preg_match('/^\[by (.*?)\] (.*)$/s', $log["action"], $m); ?>
         <tr>
           <td><?= h(
             (new DateTime($log["changed_at"]))->format("F j, Y - g:i A"),
           ) ?></td>
           <td><?= h($log["table_name"]) ?></td>
           <td><?= h($ops[$log["operation"]] ?? $log["operation"]) ?></td>
-          <td class="text-break"><?= h($log["action"]) ?></td>
+          <td><?= h($m[1] ?? "—") ?></td>
+          <td class="text-break"><?= h($m[2] ?? $log["action"]) ?></td>
         </tr>
         <?php endforeach; ?>
         <?php if (!$cl["rows"]): ?>
-        <tr><td colspan="4" class="text-center text-muted">No records found.</td></tr>
+        <tr><td colspan="5" class="text-center text-muted">No records found.</td></tr>
         <?php endif; ?>
       </tbody>
     </table>

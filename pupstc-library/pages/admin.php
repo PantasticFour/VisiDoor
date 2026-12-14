@@ -16,6 +16,8 @@ require_once INCLUDES_DIR . "/table-helpers.php";
 
 $pdo = $pdo ?? "";
 $crud = new CrudManager($pdo);
+$pdo->prepare("SELECT set_config('app.username', ?, false)")
+    ->execute([$_SESSION["admin_user"]["username"]]);
 
 $accountSuccess = null;
 $accountError = null;
