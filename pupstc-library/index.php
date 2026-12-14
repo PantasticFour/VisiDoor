@@ -8,6 +8,28 @@ require_once INCLUDES_DIR . "/db/crud-manager.php";
 $pdo = $pdo ?? "";
 $crud = new CrudManager($pdo);
 
+$flashSuccess = null;
+$flashError = null;
+
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+  try {
+    $crud->logVisitor(
+      trim($_POST["student_id"] ?? ""),
+      trim($_POST["first_name"] ?? ""),
+      trim($_POST["last_name"] ?? ""),
+      trim($_POST["abbr"] ?? ""),
+      trim($_POST["year_section"] ?? ""),
+      trim($_POST["purpose"] ?? ""),
+      trim($_POST["middle_name"] ?? "") ?: null,
+      trim($_POST["suffix"] ?? "") ?: null,
+      trim($_POST["student_email"] ?? "") ?: null,
+    );
+    $flashSuccess = "Visitor logged.";
+  } catch (PDOException $e) {
+    $flashError = $e->getMessage();
+  }
+}
+
 $recentVisitors = $crud->getRecentVisitors();
 ?>
 
@@ -36,7 +58,21 @@ $recentVisitors = $crud->getRecentVisitors();
               Library Visitor Log
             </h2>
 
-            <form id="visitorForm">
+            <?php if ($flashSuccess): ?>
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+              <?= htmlspecialchars($flashSuccess, ENT_QUOTES, "UTF-8") ?>
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+            <?php endif; ?>
+
+            <?php if ($flashError): ?>
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+              <?= htmlspecialchars($flashError, ENT_QUOTES, "UTF-8") ?>
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+            <?php endif; ?>
+
+            <form id="visitorForm" method="POST" action="">
               <div class="mb-3">
                 <label for="studentNumber" class="form-label">
                   Student Number <span class="text-danger">*</span>
@@ -44,7 +80,8 @@ $recentVisitors = $crud->getRecentVisitors();
                 <input
                   type="text"
                   class="form-control"
-                  id="studentNumber"
+                  id="studentID"
+                  name="student_id"
                   required
                 />
               </div>
@@ -112,7 +149,12 @@ $recentVisitors = $crud->getRecentVisitors();
                 <label for="purpose" class="form-label">
                   Purpose <span class="text-danger">*</span>
                 </label>
-                <select class="form-select" id="purpose" required>
+                <select
+                  class="form-select"
+                  id="purpose"
+                  name="purpose"
+                  required
+                >
                   <option value="" selected disabled>Select Purpose</option>
                   <option value="Research">Research</option>
                   <option value="Reading">Study</option>
@@ -129,7 +171,11 @@ $recentVisitors = $crud->getRecentVisitors();
                   <label for="program" class="form-label">
                     Program <span class="text-danger">*</span>
                   </label>
-                  <select class="form-select" id="program" required>
+                  <select
+                    class="form-select"
+                    id="program"
+                    name="abbr"
+                    required>
                     <option value="" selected disabled>Select</option>
                     <option value="BSIT">BSIT</option>
                     <option value="BSIE">BSIE</option>
@@ -149,7 +195,11 @@ $recentVisitors = $crud->getRecentVisitors();
                   <label for="section" class="form-label">
                     Section <span class="text-danger">*</span>
                   </label>
-                  <select class="form-select" id="section" required>
+                  <select
+                    class="form-select"
+                    id="section"
+                    name="year_section"
+                    required>
                     <option value="" selected disabled>Select</option>
                     <option value="1-1">1-1</option>
                     <option value="1-2">1-2</option>
