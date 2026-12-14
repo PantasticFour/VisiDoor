@@ -1,23 +1,30 @@
+<?php
+$metrics = $crud->getMetrics();
+$totalVisitors = (int) $metrics["total_visitors"];
+$totalUniqueVisitors = (int) $metrics["total_unique_visitors"];
+$monthlyVisits = (int) $metrics["monthly_visits"];
+?>
+
 <!-- Statistics Cards -->
 <div class="row g-3 summary-section">
   <div class="col-6 col-lg-3">
     <div class="summary-card">
       <h2>Total Visitors</h2>
-      <p>0</p>
+      <p><?= $totalVisitors ?></p>
     </div>
   </div>
 
   <div class="col-6 col-lg-3">
     <div class="summary-card">
       <h2>Total Unique Visitors</h2>
-      <p>0</p>
+      <p><?= $totalUniqueVisitors ?></p>
     </div>
   </div>
 
   <div class="col-6 col-lg-3">
     <div class="summary-card">
       <h2>Monthly Visits</h2>
-      <p>0</p>
+      <p><?= $monthlyVisits ?></p>
     </div>
   </div>
 
