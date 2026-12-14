@@ -38,6 +38,28 @@ if (
   }
 }
 
+$yearSuccess = null;
+$yearError = null;
+
+if (
+  $_SERVER["REQUEST_METHOD"] === "POST" &&
+  in_array($_POST["action"] ?? "", ["set_year", "add_year"], true)
+) {
+  try {
+    if ($_POST["action"] === "set_year") {
+      $crud->setCurrentAcademicYear((int) ($_POST["academic_year_id"] ?? 0));
+      $yearSuccess = "Current academic year updated.";
+    } else {
+      $crud->addAcademicYear(trim($_POST["academic_year"] ?? ""));
+      $yearSuccess = "Academic year added.";
+    }
+  } catch (InvalidArgumentException $e) {
+    $yearError = $e->getMessage();
+  } catch (Throwable $e) {
+    $yearError = "Could not update academic years.";
+  }
+}
+
 $name = $_SESSION["admin_user"]["username"];
 ?>
 

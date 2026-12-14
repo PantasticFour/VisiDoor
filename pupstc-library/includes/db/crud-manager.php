@@ -200,6 +200,57 @@
     ]);
   }
 
+  public function getAcademicYears(): array {
+    return $this->pdo
+      ->query(
+        "SELECT academic_year_id, academic_year, is_current FROM academic_years ORDER BY academic_year DESC",
+      )
+      ->fetchAll();
+  }
+
+  // Atomic: the kiosk (sp_log_visitor) must never see zero or two current years.
+  public function setCurrentAcademicYear(int $id): void {
+    $this->pdo->beginTransaction();
+    try {
+      $this->pdo->exec(
+        "UPDATE academic_years SET is_current = FALSE WHERE is_current",
+      );
+      $stmt = $this->pdo->prepare(
+        "UPDATE academic_years SET is_current = TRUE WHERE academic_year_id = :id",
+      );
+      $stmt->execute([":id" => $id]);
+      if ($stmt->rowCount() !== 1) {
+        throw new InvalidArgumentException("Academic year not found.");
+      }
+      $this->pdo->commit();
+    } catch (Throwable $e) {
+      $this->pdo->rollBack();
+      throw $e;
+    }
+  }
+
+  public function addAcademicYear(string $year): void {
+    if (
+      !preg_match('/^(\d{4})-(\d{4})$/', $year, $m) ||
+      (int) $m[2] !== (int) $m[1] + 1
+    ) {
+      throw new InvalidArgumentException(
+        "Use the format 2027-2028 (consecutive years).",
+      );
+    }
+    try {
+      $stmt = $this->pdo->prepare(
+        "INSERT INTO academic_years (academic_year, is_current) VALUES (:y, FALSE)",
+      );
+      $stmt->execute([":y" => $year]);
+    } catch (PDOException $e) {
+      if ($e->getCode() === "23505") {
+        throw new InvalidArgumentException("$year already exists.");
+      }
+      throw $e;
+    }
+  }
+
   public function login(string $username, string $password): ?array {
     if ($username === "" || $password === "") {
       return null;

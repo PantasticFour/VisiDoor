@@ -243,3 +243,21 @@ a.pagination-btn {
   justify-content: center;
   text-decoration: none;
 }
+
+/* Academic Year */
+.academic-year-section {
+  margin-bottom: 19px;
+}
+
+.year-btn {
+  min-height: 34px;
+  padding: 0 14px;
+  border: none;
+  background-color: var(--pup-red);
+  color: #fff;
+  font-size: 11px;
+}
+
+.year-btn:hover {
+  background-color: #811919;
+}
