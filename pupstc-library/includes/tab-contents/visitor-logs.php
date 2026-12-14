@@ -1,3 +1,4 @@
+<?php $recentVisitors = $crud->getRecentVisitors(); ?>
 <div class="content-panel visitor-logs-section">
 
   <h2 class="panel-title">Visitor Logs</h2>
@@ -41,11 +42,15 @@
       </thead>
 
       <tbody>
-        <?php for ($i = 0; $i < 6; $i++): ?>
+        <?php foreach ($recentVisitors as $visitor): ?>
           <tr>
-            <td colspan="5"></td>
+            <td><?= $visitor["full_name"] ?></td>
+            <td><?= $visitor["program"] ?></td>
+            <td><?= $visitor["section"] ?></td>
+            <td><?= $visitor["purpose"] ?></td>
+            <td><?= $visitor["time_in"] ?></td>
           </tr>
-        <?php endfor; ?>
+        <?php endforeach; ?>
       </tbody>
     </table>
   </div>

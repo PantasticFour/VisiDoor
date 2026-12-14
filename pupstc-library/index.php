@@ -74,7 +74,7 @@ $recentVisitors = $crud->getRecentVisitors();
 
             <form id="visitorForm" method="POST" action="">
               <div class="mb-3">
-                <label for="studentNumber" class="form-label">
+                <label for="studentID" class="form-label">
                   Student Number <span class="text-danger">*</span>
                 </label>
                 <input
