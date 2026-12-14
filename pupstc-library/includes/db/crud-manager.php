@@ -215,6 +215,69 @@
     );
   }
 
+  public function getAccounts(): array {
+    return $this->pdo
+      ->query("SELECT account_id, username, email FROM accounts ORDER BY username")
+      ->fetchAll();
+  }
+
+  // Returns the stored hash once the password checks out. Same message for
+  // "no such account" and "wrong password" is not needed: the admin picked the row.
+  private function verifiedHash(int $id, string $password): string {
+    $stmt = $this->pdo->prepare(
+      "SELECT hashed_password FROM accounts WHERE account_id = :id",
+    );
+    $stmt->execute([":id" => $id]);
+    $hash = $stmt->fetchColumn();
+    if ($hash === false) {
+      throw new InvalidArgumentException("Account not found. Reload and try again.");
+    }
+    if ($password === "" || !password_verify($password, $hash)) {
+      throw new InvalidArgumentException(
+        "Incorrect current password. Check spelling and make sure Caps Lock is off.",
+      );
+    }
+    return $hash;
+  }
+
+  // Empty $new = keep the current password.
+  public function updateAccount(
+    int $id,
+    string $current,
+    string $username,
+    string $email,
+    string $new,
+    string $confirm,
+  ): void {
+    if ($new !== "") {
+      if (strlen($new) < 8) {
+        throw new InvalidArgumentException("New password must be at least 8 characters.");
+      }
+      if ($new !== $confirm) {
+        throw new InvalidArgumentException("New passwords do not match.");
+      }
+      if ($new === $current) {
+        throw new InvalidArgumentException("New password must differ from the current one.");
+      }
+    }
+    $hash = $this->verifiedHash($id, $current);
+    $this->callProc("CALL sp_update_account(:id, :cur, :u, :e, :n)", [
+      ":id" => $id,
+      ":cur" => $hash,
+      ":u" => $username,
+      ":e" => $email,
+      ":n" => $new === "" ? null : password_hash($new, PASSWORD_DEFAULT),
+    ]);
+  }
+
+  public function deleteAccount(int $id, string $current): void {
+    $hash = $this->verifiedHash($id, $current);
+    $this->callProc("CALL sp_delete_account(:id, :cur)", [
+      ":id" => $id,
+      ":cur" => $hash,
+    ]);
+  }
+
   public function getAcademicYears(): array {
     return $this->pdo
       ->query(

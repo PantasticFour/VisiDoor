@@ -1,5 +1,4 @@
 <?php
-// TODO: session thingie
 session_start();
 
 if (empty($_SESSION["admin_user"])) {
@@ -37,6 +36,46 @@ if (
     $accountError = $e->getMessage();
   }
 }
+
+$manageSuccess = null;
+$manageError = null;
+
+if (
+  $_SERVER["REQUEST_METHOD"] === "POST" &&
+  in_array($_POST["action"] ?? "", ["update_account", "delete_account"], true)
+) {
+  $id = (int) ($_POST["account_id"] ?? 0);
+  $me = $_SESSION["admin_user"];
+  try {
+    if ($_POST["action"] === "update_account") {
+      $crud->updateAccount(
+        $id,
+        $_POST["current_password"] ?? "",
+        trim($_POST["username"] ?? ""),
+        trim($_POST["email"] ?? ""),
+        $_POST["new_password"] ?? "",
+        $_POST["confirm_password"] ?? "",
+      );
+      if ($id === $me["account_id"]) {
+        $_SESSION["admin_user"]["username"] = trim($_POST["username"]);
+      }
+      $manageSuccess = "Account updated.";
+    } else {
+      if ($id === $me["account_id"]) {
+        throw new InvalidArgumentException(
+          "You can't delete the account you're logged in with.",
+        );
+      }
+      $crud->deleteAccount($id, $_POST["current_password"] ?? "");
+      $manageSuccess = "Account deleted.";
+    }
+  } catch (InvalidArgumentException $e) {
+    $manageError = $e->getMessage();
+  } catch (Throwable $e) {
+    $manageError = "Could not update accounts.";
+  }
+}
+$accounts = $crud->getAccounts();
 
 $yearSuccess = null;
 $yearError = null;
@@ -141,6 +180,21 @@ $name = $_SESSION["admin_user"]["username"];
             Create Account
           </button>
         </li>
+
+        <li class="nav-item" role="presentation">
+          <button
+            class="nav-link"
+            id="manage-accounts-tab"
+            data-bs-toggle="tab"
+            data-bs-target="#manage-accounts"
+            type="button"
+            role="tab"
+            aria-controls="manage-accounts"
+            aria-selected="false"
+          >
+            Manage Accounts
+          </button>
+        </li>
       </ul>
 
         <div class="tab-content" id="dashboardTabsContent">
@@ -187,6 +241,17 @@ $name = $_SESSION["admin_user"]["username"];
           tabindex="0"
         >
           <?php include INCLUDES_DIR . "/tab-contents/create-account.php"; ?>
+        </div>
+
+        <!-- MANAGE ACCOUNTS TAB -->
+        <div
+          class="tab-pane fade"
+          id="manage-accounts"
+          role="tabpanel"
+          aria-labelledby="manage-accounts-tab"
+          tabindex="0"
+        >
+          <?php include INCLUDES_DIR . "/tab-contents/manage-accounts.php"; ?>
         </div>
 
       </div>
