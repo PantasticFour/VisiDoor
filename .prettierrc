@@ -21,5 +21,6 @@
   "tabWidth": 2,
   "useTabs": false,
   "embeddedLanguageFormatting": "auto",
+  "braceStyle": "1tbs",
   "plugins": ["@prettier/plugin-php"]
 }
