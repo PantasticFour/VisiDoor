@@ -99,14 +99,22 @@
 
   // Dropdown values for a visitor filter column.
   public function getVisitorOptions(string $column): array {
-    if (!in_array($column, ["program", "section", "purpose"], true)) {
-      return [];
-    }
-    return $this->pdo
-      ->query(
-        "SELECT DISTINCT $column FROM vw_recent_visitors WHERE $column IS NOT NULL ORDER BY $column",
-      )
-      ->fetchAll(PDO::FETCH_COLUMN);
+    return match ($column) {
+      "program" => $this->pdo
+        ->query("SELECT abbr FROM programs ORDER BY abbr")
+        ->fetchAll(PDO::FETCH_COLUMN),
+      "section" => $this->pdo
+        ->query(
+          "SELECT DISTINCT year_level || '-' || section AS sec
+           FROM student_enrollments
+           ORDER BY sec"
+        )
+        ->fetchAll(PDO::FETCH_COLUMN),
+      "purpose" => $this->pdo
+        ->query("SELECT DISTINCT purpose FROM visitor_logs ORDER BY purpose")
+        ->fetchAll(PDO::FETCH_COLUMN),
+      default => [],
+    };
   }
 
   // Every visit in the current month (DB clock, Asia/Manila), oldest first.
