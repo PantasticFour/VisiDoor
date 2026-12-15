@@ -65,7 +65,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["login_submit"])) {
     // Generic on purpose: naming which field is wrong lets attackers guess usernames.
     $loginError = $loginUser === "" || $loginPassword === ""
       ? "Enter both username and password."
-      : "Incorrect username or password.";
+      : "Incorrect username or password. Check spelling and make sure Caps Lock is off.";
   } catch (PDOException $e) {
     $loginError = "Can't reach the server right now. Try again in a moment.";
   }
@@ -337,6 +337,17 @@ $visitors = $crud->getRecentVisitors(tbl_get());
             <?= tbl_pager($visitors, "", "recent-visitors-title", "visitors") ?>
           </div>
         </div>
+      </div>
+
+      <!-- Feedback QR -->
+      <div class="text-center my-4">
+        <p class="fw-semibold mb-2">Scan here to give us feedback!</p>
+        <img
+          src="<?= ASSETS_DIR ?>/img/qr.png"
+          alt="QR code for the library feedback form"
+          width="160"
+          height="160"
+        />
       </div>
     </div>
 
