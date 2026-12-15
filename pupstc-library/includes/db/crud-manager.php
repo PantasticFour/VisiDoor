@@ -93,6 +93,23 @@
       ->fetchAll(PDO::FETCH_COLUMN);
   }
 
+  // Every visit in the current month (DB clock, Asia/Manila), oldest first.
+  public function getMonthlyVisitors(): array {
+    $month = $this->pdo
+      ->query("SELECT to_char(CURRENT_DATE, 'YYYY-MM')")
+      ->fetchColumn();
+    $rows = $this->pdo
+      ->query(
+        "SELECT full_name, program, section, purpose, time_in
+         FROM vw_recent_visitors
+         WHERE time_in >= date_trunc('month', CURRENT_DATE)
+           AND time_in < date_trunc('month', CURRENT_DATE) + interval '1 month'
+         ORDER BY time_in",
+      )
+      ->fetchAll();
+    return ["month" => $month, "rows" => $rows];
+  }
+
   public function getChangeLogs(array $q = [], string $p = ""): array {
     $where = [];
     $args = [];

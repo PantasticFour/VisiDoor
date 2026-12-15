@@ -6,7 +6,12 @@ $vl = $crud->getRecentVisitors($f, $p);
 ?>
 <div class="content-panel visitor-logs-section">
 
-  <h2 class="panel-title">Visitor Logs</h2>
+  <div class="d-flex justify-content-between align-items-center">
+    <h2 class="panel-title">Visitor Logs</h2>
+    <a class="btn btn-outline-secondary btn-sm" href="?export=visitors">
+      <i class="fa-solid fa-file-excel"></i> Export this month
+    </a>
+  </div>
 
   <!-- Filters (GET; keeps current sort) -->
   <form method="GET" action="?#<?= $hash ?>" class="row g-2 filter-row">

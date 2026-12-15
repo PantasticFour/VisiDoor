@@ -37,6 +37,25 @@ if (
   }
 }
 
+if (($_GET["export"] ?? "") === "visitors") {
+  $m = $crud->getMonthlyVisitors();
+  header("Content-Type: text/csv; charset=utf-8");
+  header("Content-Disposition: attachment; filename=\"visitor-log-{$m["month"]}.csv\"");
+  echo "\xEF\xBB\xBF"; // BOM so Excel reads UTF-8
+  $out = fopen("php://output", "w");
+  $put = fn($row) => fputcsv($out, $row, ",", '"', ""); // explicit escape: PHP 8.4 notices would corrupt the file
+  // Visitors type these names, so stop Excel running "=..." cells as formulas.
+  $safe = fn($v) => preg_match('/^[=+\-@\t\r]/', (string) $v) ? "'" . $v : $v;
+  $put(["Visitor Log", $m["month"]]);
+  $put(["Total visits this month", count($m["rows"])]);
+  $put([]);
+  $put(["Name", "Program", "Section", "Reason for Visit", "Time In"]);
+  foreach ($m["rows"] as $r) {
+    $put(array_map($safe, array_values($r)));
+  }
+  exit();
+}
+
 $manageSuccess = null;
 $manageError = null;
 
