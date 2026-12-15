@@ -1,94 +1,110 @@
 <?php class CrudManager {
+  private const PER_PAGE = 10;
+  private const MIN_PASSWORD_LENGTH = 8;
+
   private PDO $pdo;
 
   public function __construct(PDO $pdo) {
     $this->pdo = $pdo;
   }
 
-  private const PER_PAGE = 10;
+  // ---------------------------------------------------------------------
+  // Visitors
+  // ---------------------------------------------------------------------
 
-  private function paged(
-    string $from,
-    array $cols,
-    string $tie,
-    array $where,
-    array $args,
-    array $q,
-    string $p,
-  ): array {
-    $picked = in_array($q[$p . "sort"] ?? "", $cols, true);
-    $sort = $picked ? $q[$p . "sort"] : $cols[0];
-    $dir = !$picked || ($q[$p . "dir"] ?? "") === "desc" ? "DESC" : "ASC";
-    $w = $where ? " WHERE " . implode(" AND ", $where) : "";
+  public function logVisitor(
+    string $studentId,
+    string $firstName,
+    string $lastName,
+    string $programAbbr,
+    string $yearAndSection,
+    string $purpose,
+    ?string $middleName = null,
+    ?string $suffix = null,
+    ?string $studentEmail = null,
+  ): void {
+    [$yearLevel, $section] = explode("-", trim($yearAndSection));
 
-    $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM $from$w");
-    $stmt->execute($args);
-    $total = (int) $stmt->fetchColumn();
-
-    $per = self::PER_PAGE;
-    $pages = max(1, (int) ceil($total / $per));
-    $page = min(max(1, (int) ($q[$p . "page"] ?? 1)), $pages);
-
-    $stmt = $this->pdo->prepare(
-      "SELECT * FROM $from$w ORDER BY $sort $dir, $tie LIMIT $per OFFSET " .
-        ($page - 1) * $per,
+    $this->callProc(
+      "CALL sp_log_visitor(
+         :student_id, :first_name, :last_name, :abbr, :year_level,
+         :section, :purpose, :middle_name, :suffix, :student_email
+       )",
+      [
+        ":student_id" => $studentId,
+        ":first_name" => $firstName,
+        ":last_name" => $lastName,
+        ":abbr" => $programAbbr,
+        ":year_level" => (int) $yearLevel,
+        ":section" => (int) $section,
+        ":purpose" => $purpose,
+        ":middle_name" => $middleName !== "" ? $middleName : null,
+        ":suffix" => $suffix !== "" ? $suffix : null,
+        ":student_email" => $studentEmail !== "" ? $studentEmail : null,
+      ],
     );
-    $stmt->execute($args);
-
-    return [
-      "rows" => $stmt->fetchAll(),
-      "total" => $total,
-      "page" => $page,
-      "pages" => $pages,
-      "per" => $per,
-      "sort" => $sort,
-      "dir" => strtolower($dir),
-    ];
   }
 
-  private function validDate(?string $d): ?string {
-    $x = DateTime::createFromFormat("Y-m-d", (string) $d);
-    return $x && $x->format("Y-m-d") === $d ? $d : null;
+  // Latest known details for a student, or null. The kiosk role already has SELECT on these tables.
+  public function findStudent(string $studentId): ?array {
+    $stmt = $this->pdo->prepare(
+      "SELECT s.first_name, s.middle_name, s.last_name, s.suffix, s.student_email,
+              p.abbr, e.year_level || '-' || e.section AS year_section
+       FROM students s
+       LEFT JOIN student_enrollments e ON e.visitor_id = s.visitor_id
+       LEFT JOIN programs p ON p.program_id = e.program_id
+       WHERE s.student_id = :student_id
+       ORDER BY e.academic_year_id DESC NULLS LAST
+       LIMIT 1",
+    );
+    $stmt->execute([":student_id" => $studentId]);
+    return $stmt->fetch() ?: null;
   }
 
-  // $q = string-only GET params (see tbl_get()), $p = param prefix.
-  public function getRecentVisitors(array $q = [], string $p = ""): array {
-    $where = [];
-    $args = [];
-    $name = trim($q[$p . "q"] ?? "");
+  // $query = string-only GET params (see tbl_get()), $prefix = param prefix.
+  public function getRecentVisitors(array $query = [], string $prefix = ""): array {
+    $conditions = [];
+    $bindings = [];
+
+    $name = trim($query[$prefix . "q"] ?? "");
     if ($name !== "") {
-      $where[] = "full_name ILIKE :q";
-      $args[":q"] = "%$name%";
+      $conditions[] = "full_name ILIKE :name";
+      $bindings[":name"] = "%$name%";
     }
-    if ($d = $this->validDate($q[$p . "date"] ?? null)) {
-      $where[] = "CAST(time_in AS date) = :d";
-      $args[":d"] = $d;
+
+    $date = $this->validDate($query[$prefix . "date"] ?? null);
+    if ($date) {
+      $conditions[] = "CAST(time_in AS date) = :date";
+      $bindings[":date"] = $date;
     }
-    foreach (["program", "section", "purpose"] as $col) {
-      if (($q[$p . $col] ?? "") !== "") {
-        $where[] = "$col = :$col";
-        $args[":$col"] = $q[$p . $col];
+
+    foreach (["program", "section", "purpose"] as $column) {
+      $value = $query[$prefix . $column] ?? "";
+      if ($value !== "") {
+        $conditions[] = "$column = :$column";
+        $bindings[":$column"] = $value;
       }
     }
+
     return $this->paged(
       "vw_recent_visitors",
       ["time_in", "full_name", "program", "section", "purpose"],
       "time_in DESC, full_name",
-      $where,
-      $args,
-      $q,
-      $p,
+      $conditions,
+      $bindings,
+      $query,
+      $prefix,
     );
   }
 
   // Dropdown values for a visitor filter column.
-  public function getVisitorOptions(string $col): array {
-    if (!in_array($col, ["program", "section", "purpose"], true)) {
+  public function getVisitorOptions(string $column): array {
+    if (!in_array($column, ["program", "section", "purpose"], true)) {
       return [];
     }
     return $this->pdo
       ->query(
-        "SELECT DISTINCT $col FROM vw_recent_visitors WHERE $col IS NOT NULL ORDER BY $col",
+        "SELECT DISTINCT $column FROM vw_recent_visitors WHERE $column IS NOT NULL ORDER BY $column",
       )
       ->fetchAll(PDO::FETCH_COLUMN);
   }
@@ -110,219 +126,55 @@
     return ["month" => $month, "rows" => $rows];
   }
 
-  public function getChangeLogs(array $q = [], string $p = ""): array {
-    $where = [];
-    $args = [];
-    $text = trim($q[$p . "q"] ?? "");
-    if ($text !== "") {
-      $where[] = "(action ILIKE :q1 OR table_name ILIKE :q2)";
-      $args[":q1"] = $args[":q2"] = "%$text%";
-    }
-    if ($d = $this->validDate($q[$p . "date"] ?? null)) {
-      $where[] = "CAST(changed_at AS date) = :d";
-      $args[":d"] = $d;
-    }
-    $op = $q[$p . "op"] ?? "";
-    if (in_array($op, ["INSERT", "UPDATE", "DELETE"], true)) {
-      $where[] = "operation = :op";
-      $args[":op"] = $op;
-    }
-    return $this->paged(
-      "change_logs",
-      ["changed_at", "table_name", "operation", "action"],
-      "change_id DESC",
-      $where,
-      $args,
-      $q,
-      $p,
-    );
-  }
+  // ---------------------------------------------------------------------
+  // Dashboard
+  // ---------------------------------------------------------------------
 
-  public function logVisitor(
-    string $studentId,
-    string $firstName,
-    string $lastName,
-    string $programAbbr,
-    string $yearAndSection,
-    string $purpose,
-    ?string $middleName = null,
-    ?string $suffix = null,
-    ?string $studentEmail = null,
-  ): void {
-    $parts = explode("-", trim($yearAndSection));
-    $yearLevel = (int) $parts[0];
-    $section = (int) $parts[1];
-
-    $sql = 'CALL sp_log_visitor(
-              :student_id,
-              :first_name,
-              :last_name,
-              :abbr,
-              :year_level,
-              :section,
-              :purpose,
-              :middle_name,
-              :suffix,
-              :student_email
-          )';
-
-    $this->callProc($sql, [
-      ":student_id" => $studentId,
-      ":first_name" => $firstName,
-      ":last_name" => $lastName,
-      ":abbr" => $programAbbr,
-      ":year_level" => $yearLevel,
-      ":section" => $section,
-      ":purpose" => $purpose,
-      ":middle_name" => $middleName !== "" ? $middleName : null,
-      ":suffix" => $suffix !== "" ? $suffix : null,
-      ":student_email" => $studentEmail !== "" ? $studentEmail : null,
-    ]);
-  }
-
-  // Latest known details for a student, or null. Kiosk role already has SELECT on these tables.
-  public function findStudent(string $studentId): ?array {
-    $stmt = $this->pdo->prepare(
-      "SELECT s.first_name, s.middle_name, s.last_name, s.suffix, s.student_email,
-              p.abbr, e.year_level || '-' || e.section AS year_section
-       FROM students s
-       LEFT JOIN student_enrollments e ON e.visitor_id = s.visitor_id
-       LEFT JOIN programs p ON p.program_id = e.program_id
-       WHERE s.student_id = :id
-       ORDER BY e.academic_year_id DESC NULLS LAST
-       LIMIT 1",
-    );
-    $stmt->execute([":id" => $studentId]);
-    return $stmt->fetch() ?: null;
-  }
-
-  public function getMetrics() {
+  public function getMetrics(): array {
     $stmt = $this->pdo->query("SELECT * FROM fn_get_overview_metrics()");
-    $metrics = $stmt->fetch() ?: [
+    return $stmt->fetch() ?: [
       "total_visitors" => 0,
       "total_unique_visitors" => 0,
       "monthly_visits" => 0,
     ];
-    return $metrics;
   }
 
-  public function createAccount(
-    string $username,
-    string $email,
-    string $password,
-  ): void {
-    if (strlen($password) < 8) {
-      throw new InvalidArgumentException(
-        "Password must be at least 8 characters.",
-      );
+  public function getChangeLogs(array $query = [], string $prefix = ""): array {
+    $conditions = [];
+    $bindings = [];
+
+    $search = trim($query[$prefix . "q"] ?? "");
+    if ($search !== "") {
+      $conditions[] = "(action ILIKE :search_action OR table_name ILIKE :search_table)";
+      $bindings[":search_action"] = $bindings[":search_table"] = "%$search%";
     }
 
-    $hash = password_hash($password, PASSWORD_DEFAULT);
-    if ($hash === false) {
-      throw new RuntimeException("Failed to hash password.");
+    $date = $this->validDate($query[$prefix . "date"] ?? null);
+    if ($date) {
+      $conditions[] = "CAST(changed_at AS date) = :date";
+      $bindings[":date"] = $date;
     }
 
-    $this->callProc(
-      "CALL sp_create_account(:username, :email, :hashed_password)",
-      [
-        ":username" => $username,
-        ":email" => $email,
-        ":hashed_password" => $hash,
-      ],
+    $operation = $query[$prefix . "op"] ?? "";
+    if (in_array($operation, ["INSERT", "UPDATE", "DELETE"], true)) {
+      $conditions[] = "operation = :operation";
+      $bindings[":operation"] = $operation;
+    }
+
+    return $this->paged(
+      "change_logs",
+      ["changed_at", "table_name", "operation", "action"],
+      "change_id DESC",
+      $conditions,
+      $bindings,
+      $query,
+      $prefix,
     );
   }
 
-  public function getAccounts(): array {
-    return $this->pdo
-      ->query("SELECT account_id, username, email FROM accounts ORDER BY username")
-      ->fetchAll();
-  }
-
-  // Returns the stored hash once the password checks out. Same message for
-  // "no such account" and "wrong password" is not needed: the admin picked the row.
-  private function verifiedHash(int $id, string $password): string {
-    $stmt = $this->pdo->prepare(
-      "SELECT hashed_password FROM accounts WHERE account_id = :id",
-    );
-    $stmt->execute([":id" => $id]);
-    $hash = $stmt->fetchColumn();
-    if ($hash === false) {
-      throw new InvalidArgumentException("Account not found. Reload and try again.");
-    }
-    if ($password === "" || !password_verify($password, $hash)) {
-      throw new InvalidArgumentException(
-        "Incorrect current password. Check spelling and make sure Caps Lock is off.",
-      );
-    }
-    return $hash;
-  }
-
-  // Empty $new = keep the current password.
-  public function updateAccount(
-    int $id,
-    string $current,
-    string $username,
-    string $email,
-    string $new,
-    string $confirm,
-  ): void {
-    if ($new !== "") {
-      if (strlen($new) < 8) {
-        throw new InvalidArgumentException("New password must be at least 8 characters.");
-      }
-      if ($new !== $confirm) {
-        throw new InvalidArgumentException("New passwords do not match.");
-      }
-      if ($new === $current) {
-        throw new InvalidArgumentException("New password must differ from the current one.");
-      }
-    }
-    $hash = $this->verifiedHash($id, $current);
-    $this->callProc("CALL sp_update_account(:id, :cur, :u, :e, :n)", [
-      ":id" => $id,
-      ":cur" => $hash,
-      ":u" => $username,
-      ":e" => $email,
-      ":n" => $new === "" ? null : password_hash($new, PASSWORD_DEFAULT),
-    ]);
-  }
-
-  public function deleteAccount(int $id, string $current): void {
-    $hash = $this->verifiedHash($id, $current);
-    $this->callProc("CALL sp_delete_account(:id, :cur)", [
-      ":id" => $id,
-      ":cur" => $hash,
-    ]);
-  }
-
-  public function getAcademicYears(): array {
-    return $this->pdo
-      ->query(
-        "SELECT academic_year_id, academic_year, is_current FROM academic_years ORDER BY academic_year DESC",
-      )
-      ->fetchAll();
-  }
-
-  // Validation lives in the stored procedures; P0001 = their RAISE EXCEPTION.
-  private function callProc(string $sql, array $params): void {
-    try {
-      $this->pdo->prepare($sql)->execute($params);
-    } catch (PDOException $e) {
-      if ($e->getCode() === "P0001") {
-        preg_match('/ERROR:\s+(.+)/', $e->errorInfo[2] ?? "", $m);
-        throw new InvalidArgumentException($m[1] ?? $e->getMessage());
-      }
-      throw $e;
-    }
-  }
-
-  public function setCurrentAcademicYear(int $id): void {
-    $this->callProc("CALL sp_set_current_academic_year(:id)", [":id" => $id]);
-  }
-
-  public function addAcademicYear(string $year): void {
-    $this->callProc("CALL sp_add_academic_year(:y)", [":y" => $year]);
-  }
+  // ---------------------------------------------------------------------
+  // Accounts
+  // ---------------------------------------------------------------------
 
   public function login(string $username, string $password): ?array {
     if ($username === "" || $password === "") {
@@ -343,5 +195,196 @@
       "account_id" => (int) $account["account_id"],
       "username" => $account["username"],
     ];
+  }
+
+  public function getAccounts(): array {
+    return $this->pdo
+      ->query("SELECT account_id, username, email FROM accounts ORDER BY username")
+      ->fetchAll();
+  }
+
+  public function createAccount(
+    string $username,
+    string $email,
+    string $password,
+  ): void {
+    if (strlen($password) < self::MIN_PASSWORD_LENGTH) {
+      throw new InvalidArgumentException(
+        "Password must be at least " . self::MIN_PASSWORD_LENGTH . " characters.",
+      );
+    }
+
+    $hash = password_hash($password, PASSWORD_DEFAULT);
+    if ($hash === false) {
+      throw new RuntimeException("Failed to hash password.");
+    }
+
+    $this->callProc(
+      "CALL sp_create_account(:username, :email, :hashed_password)",
+      [
+        ":username" => $username,
+        ":email" => $email,
+        ":hashed_password" => $hash,
+      ],
+    );
+  }
+
+  // An empty $newPassword keeps the current password.
+  public function updateAccount(
+    int $accountId,
+    string $currentPassword,
+    string $username,
+    string $email,
+    string $newPassword,
+    string $confirmPassword,
+  ): void {
+    if ($newPassword !== "") {
+      if (strlen($newPassword) < self::MIN_PASSWORD_LENGTH) {
+        throw new InvalidArgumentException(
+          "New password must be at least " . self::MIN_PASSWORD_LENGTH . " characters.",
+        );
+      }
+      if ($newPassword !== $confirmPassword) {
+        throw new InvalidArgumentException("New passwords do not match.");
+      }
+      if ($newPassword === $currentPassword) {
+        throw new InvalidArgumentException(
+          "New password must differ from the current one.",
+        );
+      }
+    }
+
+    $currentHash = $this->verifiedHash($accountId, $currentPassword);
+
+    $this->callProc(
+      "CALL sp_update_account(:account_id, :current_hash, :username, :email, :new_hash)",
+      [
+        ":account_id" => $accountId,
+        ":current_hash" => $currentHash,
+        ":username" => $username,
+        ":email" => $email,
+        ":new_hash" =>
+          $newPassword === "" ? null : password_hash($newPassword, PASSWORD_DEFAULT),
+      ],
+    );
+  }
+
+  public function deleteAccount(int $accountId, string $currentPassword): void {
+    $currentHash = $this->verifiedHash($accountId, $currentPassword);
+
+    $this->callProc("CALL sp_delete_account(:account_id, :current_hash)", [
+      ":account_id" => $accountId,
+      ":current_hash" => $currentHash,
+    ]);
+  }
+
+  // ---------------------------------------------------------------------
+  // Academic years
+  // ---------------------------------------------------------------------
+
+  public function getAcademicYears(): array {
+    return $this->pdo
+      ->query(
+        "SELECT academic_year_id, academic_year, is_current FROM academic_years ORDER BY academic_year DESC",
+      )
+      ->fetchAll();
+  }
+
+  public function addAcademicYear(string $academicYear): void {
+    $this->callProc("CALL sp_add_academic_year(:academic_year)", [
+      ":academic_year" => $academicYear,
+    ]);
+  }
+
+  public function setCurrentAcademicYear(int $academicYearId): void {
+    $this->callProc("CALL sp_set_current_academic_year(:academic_year_id)", [
+      ":academic_year_id" => $academicYearId,
+    ]);
+  }
+
+  // ---------------------------------------------------------------------
+  // Helpers
+  // ---------------------------------------------------------------------
+
+  // Runs a stored procedure. Validation lives in the procedures: P0001 is
+  // their RAISE EXCEPTION, surfaced here as an InvalidArgumentException.
+  private function callProc(string $sql, array $params): void {
+    try {
+      $this->pdo->prepare($sql)->execute($params);
+    } catch (PDOException $e) {
+      if ($e->getCode() === "P0001") {
+        preg_match('/ERROR:\s+(.+)/', $e->errorInfo[2] ?? "", $match);
+        throw new InvalidArgumentException($match[1] ?? $e->getMessage());
+      }
+      throw $e;
+    }
+  }
+
+  // Returns the stored hash once $password checks out for the account.
+  private function verifiedHash(int $accountId, string $password): string {
+    $stmt = $this->pdo->prepare(
+      "SELECT hashed_password FROM accounts WHERE account_id = :account_id",
+    );
+    $stmt->execute([":account_id" => $accountId]);
+    $hash = $stmt->fetchColumn();
+
+    if ($hash === false) {
+      throw new InvalidArgumentException(
+        "Account not found. Reload and try again.",
+      );
+    }
+    if ($password === "" || !password_verify($password, $hash)) {
+      throw new InvalidArgumentException(
+        "Incorrect current password.",
+      );
+    }
+    return $hash;
+  }
+
+  // One page of $source, sorted by a whitelisted column, plus paging info.
+  private function paged(
+    string $source,
+    array $sortableColumns,
+    string $tieBreaker,
+    array $conditions,
+    array $bindings,
+    array $query,
+    string $prefix,
+  ): array {
+    $sortRequested = in_array($query[$prefix . "sort"] ?? "", $sortableColumns, true);
+    $sortColumn = $sortRequested ? $query[$prefix . "sort"] : $sortableColumns[0];
+    $direction =
+      !$sortRequested || ($query[$prefix . "dir"] ?? "") === "desc" ? "DESC" : "ASC";
+    $whereSql = $conditions ? " WHERE " . implode(" AND ", $conditions) : "";
+
+    $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM $source$whereSql");
+    $stmt->execute($bindings);
+    $total = (int) $stmt->fetchColumn();
+
+    $perPage = self::PER_PAGE;
+    $pages = max(1, (int) ceil($total / $perPage));
+    $page = min(max(1, (int) ($query[$prefix . "page"] ?? 1)), $pages);
+
+    $stmt = $this->pdo->prepare(
+      "SELECT * FROM $source$whereSql ORDER BY $sortColumn $direction, $tieBreaker " .
+        "LIMIT $perPage OFFSET " . ($page - 1) * $perPage,
+    );
+    $stmt->execute($bindings);
+
+    return [
+      "rows" => $stmt->fetchAll(),
+      "total" => $total,
+      "page" => $page,
+      "pages" => $pages,
+      "per" => $perPage,
+      "sort" => $sortColumn,
+      "dir" => strtolower($direction),
+    ];
+  }
+
+  // Returns $date when it is a real Y-m-d date, else null.
+  private function validDate(?string $date): ?string {
+    $parsed = DateTime::createFromFormat("Y-m-d", (string) $date);
+    return $parsed && $parsed->format("Y-m-d") === $date ? $date : null;
   }
 }

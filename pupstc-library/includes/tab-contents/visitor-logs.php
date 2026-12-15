@@ -1,8 +1,8 @@
 <?php
-$p = "v_";
+$prefix = "v_";
 $hash = "visitor-logs";
-$f = tbl_get();
-$vl = $crud->getRecentVisitors($f, $p);
+$filters = tbl_get();
+$visitorLogs = $crud->getRecentVisitors($filters, $prefix);
 ?>
 <div class="content-panel visitor-logs-section">
 
@@ -15,14 +15,14 @@ $vl = $crud->getRecentVisitors($f, $p);
 
   <!-- Filters (GET; keeps current sort) -->
   <form method="GET" action="?#<?= $hash ?>" class="row g-2 filter-row">
-    <input type="hidden" name="<?= $p ?>sort" value="<?= h($vl["sort"]) ?>" />
-    <input type="hidden" name="<?= $p ?>dir" value="<?= h($vl["dir"]) ?>" />
+    <input type="hidden" name="<?= $prefix ?>sort" value="<?= escapeHtml($visitorLogs["sort"]) ?>" />
+    <input type="hidden" name="<?= $prefix ?>dir" value="<?= escapeHtml($visitorLogs["dir"]) ?>" />
 
     <div class="col-12 col-sm-4 col-md-3">
       <input
         type="search"
-        name="<?= $p ?>q"
-        value="<?= h($f[$p . "q"] ?? "") ?>"
+        name="<?= $prefix ?>q"
+        value="<?= escapeHtml($filters[$prefix . "q"] ?? "") ?>"
         class="form-control filter-control"
         placeholder="Search Name"
         onsearch="this.form.submit()"
@@ -32,19 +32,19 @@ $vl = $crud->getRecentVisitors($f, $p);
     <div class="col-12 col-sm-4 col-md-2">
       <input
         type="date"
-        name="<?= $p ?>date"
-        value="<?= h($f[$p . "date"] ?? "") ?>"
+        name="<?= $prefix ?>date"
+        value="<?= escapeHtml($filters[$prefix . "date"] ?? "") ?>"
         class="form-control filter-control"
         onchange="this.form.submit()"
       />
     </div>
 
-    <?php foreach (["program" => "All Programs", "section" => "All Sections", "purpose" => "All Purposes"] as $col => $all): ?>
+    <?php foreach (["program" => "All Programs", "section" => "All Sections", "purpose" => "All Purposes"] as $column => $allLabel): ?>
     <div class="col-6 col-sm-4 col-md-2">
-      <select name="<?= $p . $col ?>" class="form-select filter-control" onchange="this.form.submit()">
-        <option value=""><?= $all ?></option>
-        <?php foreach ($crud->getVisitorOptions($col) as $opt): ?>
-          <option value="<?= h($opt) ?>" <?= ($f[$p . $col] ?? "") === $opt ? "selected" : "" ?>><?= h($opt) ?></option>
+      <select name="<?= $prefix . $column ?>" class="form-select filter-control" onchange="this.form.submit()">
+        <option value=""><?= $allLabel ?></option>
+        <?php foreach ($crud->getVisitorOptions($column) as $option): ?>
+          <option value="<?= escapeHtml($option) ?>" <?= ($filters[$prefix . $column] ?? "") === $option ? "selected" : "" ?>><?= escapeHtml($option) ?></option>
         <?php endforeach; ?>
       </select>
     </div>
@@ -56,30 +56,30 @@ $vl = $crud->getRecentVisitors($f, $p);
     <table class="table table-bordered visitor-table mb-0">
       <thead>
         <tr>
-          <?= tbl_th("Name", "full_name", $vl, $p, $hash) ?>
-          <?= tbl_th("Program", "program", $vl, $p, $hash) ?>
-          <?= tbl_th("Section", "section", $vl, $p, $hash) ?>
-          <?= tbl_th("Reason for Visit", "purpose", $vl, $p, $hash) ?>
-          <?= tbl_th("Time In", "time_in", $vl, $p, $hash) ?>
+          <?= tbl_th("Name", "full_name", $visitorLogs, $prefix, $hash) ?>
+          <?= tbl_th("Program", "program", $visitorLogs, $prefix, $hash) ?>
+          <?= tbl_th("Section", "section", $visitorLogs, $prefix, $hash) ?>
+          <?= tbl_th("Reason for Visit", "purpose", $visitorLogs, $prefix, $hash) ?>
+          <?= tbl_th("Time In", "time_in", $visitorLogs, $prefix, $hash) ?>
         </tr>
       </thead>
 
       <tbody>
-        <?php foreach ($vl["rows"] as $visitor): ?>
+        <?php foreach ($visitorLogs["rows"] as $visitor): ?>
         <tr>
-          <td><?= h($visitor["full_name"]) ?></td>
-          <td><?= h($visitor["program"]) ?></td>
-          <td><?= h($visitor["section"]) ?></td>
-          <td><?= h($visitor["purpose"]) ?></td>
-          <td><?= h($visitor["time_in"]) ?></td>
+          <td><?= escapeHtml($visitor["full_name"]) ?></td>
+          <td><?= escapeHtml($visitor["program"]) ?></td>
+          <td><?= escapeHtml($visitor["section"]) ?></td>
+          <td><?= escapeHtml($visitor["purpose"]) ?></td>
+          <td><?= escapeHtml($visitor["time_in"]) ?></td>
         </tr>
         <?php endforeach; ?>
-        <?php if (!$vl["rows"]): ?>
+        <?php if (!$visitorLogs["rows"]): ?>
         <tr><td colspan="5" class="text-center text-muted">No records found.</td></tr>
         <?php endif; ?>
       </tbody>
     </table>
   </div>
 
-  <?= tbl_pager($vl, $p, $hash, "visitors") ?>
+  <?= tbl_pager($visitorLogs, $prefix, $hash, "visitors") ?>
 </div>

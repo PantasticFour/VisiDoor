@@ -18,13 +18,41 @@ $crud = new CrudManager($pdo);
 $pdo->prepare("SELECT set_config('app.username', ?, false)")
     ->execute([$_SESSION["admin_user"]["username"]]);
 
+$currentUser = $_SESSION["admin_user"];
+$isPost = $_SERVER["REQUEST_METHOD"] === "POST";
+$action = $_POST["action"] ?? "";
+
+// --- Export this month's visitor log as CSV (opens in Excel) --------------
+if (($_GET["export"] ?? "") === "visitors") {
+  $monthly = $crud->getMonthlyVisitors();
+
+  header("Content-Type: text/csv; charset=utf-8");
+  header("Content-Disposition: attachment; filename=\"visitor-log-{$monthly["month"]}.csv\"");
+  echo "\xEF\xBB\xBF"; // BOM so Excel reads UTF-8
+
+  $output = fopen("php://output", "w");
+  // Explicit escape argument: PHP 8.4 notices would corrupt the file.
+  $writeRow = fn(array $row) => fputcsv($output, $row, ",", '"', "");
+  // Visitors type these names, so stop Excel running "=..." cells as formulas.
+  $neutralizeFormula = fn($cell) => preg_match('/^[=+\-@\t\r]/', (string) $cell)
+    ? "'" . $cell
+    : $cell;
+
+  $writeRow(["Visitor Log", $monthly["month"]]);
+  $writeRow(["Total visits this month", count($monthly["rows"])]);
+  $writeRow([]);
+  $writeRow(["Name", "Program", "Section", "Reason for Visit", "Time In"]);
+  foreach ($monthly["rows"] as $visit) {
+    $writeRow(array_map($neutralizeFormula, array_values($visit)));
+  }
+  exit();
+}
+
+// --- Create account -------------------------------------------------------
 $accountSuccess = null;
 $accountError = null;
 
-if (
-  $_SERVER["REQUEST_METHOD"] === "POST" &&
-  ($_POST["action"] ?? "") === "create_account"
-) {
+if ($isPost && $action === "create_account") {
   try {
     $crud->createAccount(
       trim($_POST["username"] ?? ""),
@@ -37,55 +65,36 @@ if (
   }
 }
 
-if (($_GET["export"] ?? "") === "visitors") {
-  $m = $crud->getMonthlyVisitors();
-  header("Content-Type: text/csv; charset=utf-8");
-  header("Content-Disposition: attachment; filename=\"visitor-log-{$m["month"]}.csv\"");
-  echo "\xEF\xBB\xBF"; // BOM so Excel reads UTF-8
-  $out = fopen("php://output", "w");
-  $put = fn($row) => fputcsv($out, $row, ",", '"', ""); // explicit escape: PHP 8.4 notices would corrupt the file
-  // Visitors type these names, so stop Excel running "=..." cells as formulas.
-  $safe = fn($v) => preg_match('/^[=+\-@\t\r]/', (string) $v) ? "'" . $v : $v;
-  $put(["Visitor Log", $m["month"]]);
-  $put(["Total visits this month", count($m["rows"])]);
-  $put([]);
-  $put(["Name", "Program", "Section", "Reason for Visit", "Time In"]);
-  foreach ($m["rows"] as $r) {
-    $put(array_map($safe, array_values($r)));
-  }
-  exit();
-}
-
+// --- Edit / delete account ------------------------------------------------
 $manageSuccess = null;
 $manageError = null;
 
-if (
-  $_SERVER["REQUEST_METHOD"] === "POST" &&
-  in_array($_POST["action"] ?? "", ["update_account", "delete_account"], true)
-) {
-  $id = (int) ($_POST["account_id"] ?? 0);
-  $me = $_SESSION["admin_user"];
+if ($isPost && in_array($action, ["update_account", "delete_account"], true)) {
+  $accountId = (int) ($_POST["account_id"] ?? 0);
+  $isOwnAccount = $accountId === $currentUser["account_id"];
+
   try {
-    if ($_POST["action"] === "update_account") {
+    if ($action === "update_account") {
+      $newUsername = trim($_POST["username"] ?? "");
       $crud->updateAccount(
-        $id,
+        $accountId,
         $_POST["current_password"] ?? "",
-        trim($_POST["username"] ?? ""),
+        $newUsername,
         trim($_POST["email"] ?? ""),
         $_POST["new_password"] ?? "",
         $_POST["confirm_password"] ?? "",
       );
-      if ($id === $me["account_id"]) {
-        $_SESSION["admin_user"]["username"] = trim($_POST["username"]);
+      if ($isOwnAccount) {
+        $_SESSION["admin_user"]["username"] = $newUsername;
       }
       $manageSuccess = "Account updated.";
     } else {
-      if ($id === $me["account_id"]) {
+      if ($isOwnAccount) {
         throw new InvalidArgumentException(
           "You can't delete the account you're logged in with.",
         );
       }
-      $crud->deleteAccount($id, $_POST["current_password"] ?? "");
+      $crud->deleteAccount($accountId, $_POST["current_password"] ?? "");
       $manageSuccess = "Account deleted.";
     }
   } catch (InvalidArgumentException $e) {
@@ -96,15 +105,13 @@ if (
 }
 $accounts = $crud->getAccounts();
 
+// --- Academic years -------------------------------------------------------
 $yearSuccess = null;
 $yearError = null;
 
-if (
-  $_SERVER["REQUEST_METHOD"] === "POST" &&
-  in_array($_POST["action"] ?? "", ["set_year", "add_year"], true)
-) {
+if ($isPost && in_array($action, ["set_year", "add_year"], true)) {
   try {
-    if ($_POST["action"] === "set_year") {
+    if ($action === "set_year") {
       $crud->setCurrentAcademicYear((int) ($_POST["academic_year_id"] ?? 0));
       $yearSuccess = "Current academic year updated.";
     } else {
@@ -118,7 +125,7 @@ if (
   }
 }
 
-$name = $_SESSION["admin_user"]["username"];
+$adminName = $_SESSION["admin_user"]["username"];
 ?>
 
 <!doctype html>
@@ -134,7 +141,7 @@ $name = $_SESSION["admin_user"]["username"];
 
     <div class="container-fluid dashboard-container">
       <div class="welcome-section">
-        <h1>Welcome <?= $name ?></h1>
+        <h1>Welcome <?= escapeHtml($adminName) ?></h1>
       </div>
 
       <!-- Dashboard Navigation Tabs -->

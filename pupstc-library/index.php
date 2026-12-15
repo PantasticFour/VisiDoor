@@ -10,16 +10,16 @@ require_once INCLUDES_DIR . "/table-helpers.php";
 $pdo = $pdo ?? "";
 $crud = new CrudManager($pdo);
 
-// Autofill lookup (fetch from the visitor form). Read-only.
+// --- Student autofill lookup (fetch from the visitor form). Read-only. ----
 if (isset($_GET["lookup_student"])) {
   header("Content-Type: application/json");
-  $id = trim($_GET["lookup_student"]);
-  if (!preg_match('/^[0-9]{4}-[0-9]{5}-ST-[01]$/', $id)) {
+  $studentId = trim($_GET["lookup_student"]);
+  if (!preg_match('/^[0-9]{4}-[0-9]{5}-ST-[01]$/', $studentId)) {
     http_response_code(422);
     exit(json_encode(["error" => "Use the format 2024-00001-ST-0."]));
   }
   try {
-    exit(json_encode(["student" => $crud->findStudent($id)]));
+    exit(json_encode(["student" => $crud->findStudent($studentId)]));
   } catch (PDOException $e) {
     http_response_code(500);
     exit(json_encode(["error" => "Can't reach the server right now. Try again."]));
@@ -30,6 +30,7 @@ $flashSuccess = null;
 $flashError = null;
 $loginError = null;
 
+// --- Log a visitor ---------------------------------------------------------
 if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["visitor_submit"])) {
   try {
     $crud->logVisitor(
@@ -49,21 +50,22 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["visitor_submit"])) {
   }
 }
 
+// --- Admin login -----------------------------------------------------------
 if ($_SERVER["REQUEST_METHOD"] === "POST" && isset($_POST["login_submit"])) {
   $loginUser = trim($_POST["username"] ?? "");
-  $loginPass = $_POST["password"] ?? "";
+  $loginPassword = $_POST["password"] ?? "";
   try {
-    $user = $crud->login($loginUser, $loginPass);
-    if ($user !== null) {
+    $adminUser = $crud->login($loginUser, $loginPassword);
+    if ($adminUser !== null) {
       session_regenerate_id(true);
-      $_SESSION["admin_user"] = $user;
+      $_SESSION["admin_user"] = $adminUser;
       header("Location: pages/admin.php");
       exit();
     }
     // Generic on purpose: naming which field is wrong lets attackers guess usernames.
-    $loginError = $loginUser === "" || $loginPass === ""
+    $loginError = $loginUser === "" || $loginPassword === ""
       ? "Enter both username and password."
-      : "Incorrect username or password. Check spelling and make sure Caps Lock is off.";
+      : "Incorrect username or password.";
   } catch (PDOException $e) {
     $loginError = "Can't reach the server right now. Try again in a moment.";
   }
@@ -99,14 +101,14 @@ $visitors = $crud->getRecentVisitors(tbl_get());
 
             <?php if ($flashSuccess): ?>
             <div class="alert alert-success alert-dismissible fade show" role="alert">
-              <?= htmlspecialchars($flashSuccess, ENT_QUOTES, "UTF-8") ?>
+              <?= escapeHtml($flashSuccess) ?>
               <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
             <?php endif; ?>
 
             <?php if ($flashError): ?>
             <div class="alert alert-danger alert-dismissible fade show" role="alert">
-              <?= htmlspecialchars($flashError, ENT_QUOTES, "UTF-8") ?>
+              <?= escapeHtml($flashError) ?>
               <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
             <?php endif; ?>
@@ -322,10 +324,10 @@ $visitors = $crud->getRecentVisitors(tbl_get());
                 <tbody id="visitorTableBody">
                   <?php foreach ($visitors["rows"] as $visitor): ?>
                   <tr>
-                    <td><?= h($visitor["full_name"]) ?></td>
-                    <td><?= h($visitor["program"]) ?></td>
-                    <td><?= h($visitor["section"]) ?></td>
-                    <td><?= h($visitor["time_in"]) ?></td>
+                    <td><?= escapeHtml($visitor["full_name"]) ?></td>
+                    <td><?= escapeHtml($visitor["program"]) ?></td>
+                    <td><?= escapeHtml($visitor["section"]) ?></td>
+                    <td><?= escapeHtml($visitor["time_in"]) ?></td>
                   </tr>
                   <?php endforeach; ?>
                 </tbody>
@@ -340,30 +342,42 @@ $visitors = $crud->getRecentVisitors(tbl_get());
 
     <script src="<?= BS_JS ?>" ></script>
     <script>
-      const $ = (id) => document.getElementById(id);
-      const fields = {
-        first_name: "firstName", middle_name: "middleName", last_name: "lastName",
-        suffix: "suffix", student_email: "email", abbr: "program", year_section: "section",
+      const byId = (id) => document.getElementById(id);
+
+      // Student lookup field -> form input id
+      const autofillFields = {
+        first_name: "firstName",
+        middle_name: "middleName",
+        last_name: "lastName",
+        suffix: "suffix",
+        student_email: "email",
+        abbr: "program",
+        year_section: "section",
       };
-      $("lookupBtn").addEventListener("click", async () => {
-        const msg = $("lookupMsg");
-        const id = $("studentID").value.trim();
-        msg.className = "form-text";
-        msg.textContent = "Checking...";
+
+      byId("lookupBtn").addEventListener("click", async () => {
+        const status = byId("lookupMsg");
+        const studentId = byId("studentID").value.trim();
+        status.className = "form-text";
+        status.textContent = "Checking...";
+
         try {
-          const res = await fetch("?lookup_student=" + encodeURIComponent(id));
-          const data = await res.json();
-          if (!res.ok) throw new Error(data.error);
+          const response = await fetch("?lookup_student=" + encodeURIComponent(studentId));
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error);
+
           if (!data.student) {
-            msg.textContent = "No record yet. Fill in the form to register.";
+            status.textContent = "No record yet. Fill in the form to register.";
             return;
           }
-          for (const [key, el] of Object.entries(fields)) $(el).value = data.student[key] ?? "";
-          msg.className = "form-text text-success";
-          msg.textContent = "Welcome back! Details filled in. Check them, then pick a purpose.";
-        } catch (err) {
-          msg.className = "form-text text-danger";
-          msg.textContent = err.message || "Lookup failed. Try again.";
+          for (const [field, inputId] of Object.entries(autofillFields)) {
+            byId(inputId).value = data.student[field] ?? "";
+          }
+          status.className = "form-text text-success";
+          status.textContent = "Welcome back! Details filled in. Check them, then pick a purpose.";
+        } catch (error) {
+          status.className = "form-text text-danger";
+          status.textContent = error.message || "Lookup failed. Try again.";
         }
       });
     </script>

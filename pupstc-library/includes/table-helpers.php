@@ -1,58 +1,71 @@
 <?php
 // Shared helpers for sortable, paginated tables. State lives in GET params (prefixed per table).
-function h($s): string {
-  return htmlspecialchars((string) $s, ENT_QUOTES, "UTF-8");
+
+function escapeHtml($text): string {
+  return htmlspecialchars((string) $text, ENT_QUOTES, "UTF-8");
 }
 
+// Only string GET params, so array-style params can't reach the queries.
 function tbl_get(): array {
   return array_filter($_GET, "is_string");
 }
 
-function tbl_url(array $over, string $hash): string {
-  return "?" . http_build_query(array_merge(tbl_get(), $over)) . "#" . $hash;
+function tbl_url(array $overrides, string $hash): string {
+  return "?" . http_build_query(array_merge(tbl_get(), $overrides)) . "#" . $hash;
 }
 
 // Sortable <th>: first click asc, click again desc.
 function tbl_th(
   string $label,
-  string $col,
-  array $t,
-  string $p,
+  string $column,
+  array $table,
+  string $prefix,
   string $hash,
 ): string {
-  $on = $t["sort"] === $col;
-  $next = $on && $t["dir"] === "asc" ? "desc" : "asc";
-  $arrow = $on ? ($t["dir"] === "asc" ? " &#9650;" : " &#9660;") : "";
-  $aria = $on
-    ? ' aria-sort="' . ($t["dir"] === "asc" ? "ascending" : "descending") . '"'
+  $isSorted = $table["sort"] === $column;
+  $isAscending = $table["dir"] === "asc";
+  $nextDirection = $isSorted && $isAscending ? "desc" : "asc";
+  $arrow = $isSorted ? ($isAscending ? " &#9650;" : " &#9660;") : "";
+  $ariaSort = $isSorted
+    ? ' aria-sort="' . ($isAscending ? "ascending" : "descending") . '"'
     : "";
-  $href = h(
+  $href = escapeHtml(
     tbl_url(
-      [$p . "sort" => $col, $p . "dir" => $next, $p . "page" => 1],
+      [
+        $prefix . "sort" => $column,
+        $prefix . "dir" => $nextDirection,
+        $prefix . "page" => 1,
+      ],
       $hash,
     ),
   );
-  return "<th$aria><a class=\"sort-link\" href=\"$href\">" .
-    h($label) .
+
+  return "<th$ariaSort><a class=\"sort-link\" href=\"$href\">" .
+    escapeHtml($label) .
     "$arrow</a></th>";
 }
 
-function tbl_pager(array $t, string $p, string $hash, string $noun): string {
-  $from = $t["total"] ? ($t["page"] - 1) * $t["per"] + 1 : 0;
-  $to = min($t["total"], $t["page"] * $t["per"]);
-  $btn = function (string $icon, string $label, int $pg, bool $off) use (
-    $p,
-    $hash,
-  ) {
-    return $off
-      ? "<button class=\"pagination-btn\" type=\"button\" aria-label=\"$label\" disabled>$icon</button>"
-      : "<a class=\"pagination-btn\" aria-label=\"$label\" href=\"" .
-          h(tbl_url([$p . "page" => $pg], $hash)) .
-          "\">$icon</a>";
+// "Showing 1-10 of N <noun>" plus previous/next buttons.
+function tbl_pager(array $table, string $prefix, string $hash, string $noun): string {
+  $firstRow = $table["total"] ? ($table["page"] - 1) * $table["per"] + 1 : 0;
+  $lastRow = min($table["total"], $table["page"] * $table["per"]);
+
+  $button = function (
+    string $icon,
+    string $label,
+    int $targetPage,
+    bool $isDisabled,
+  ) use ($prefix, $hash) {
+    if ($isDisabled) {
+      return "<button class=\"pagination-btn\" type=\"button\" aria-label=\"$label\" disabled>$icon</button>";
+    }
+    $href = escapeHtml(tbl_url([$prefix . "page" => $targetPage], $hash));
+    return "<a class=\"pagination-btn\" aria-label=\"$label\" href=\"$href\">$icon</a>";
   };
-  return "<div class=\"table-footer\"><span>Showing $from&ndash;$to of {$t["total"]} $noun</span>" .
+
+  return "<div class=\"table-footer\"><span>Showing $firstRow&ndash;$lastRow of {$table["total"]} $noun</span>" .
     "<div class=\"pagination-controls\">" .
-    $btn("&#9664;", "Previous page", $t["page"] - 1, $t["page"] <= 1) .
-    $btn("&#9654;", "Next page", $t["page"] + 1, $t["page"] >= $t["pages"]) .
+    $button("&#9664;", "Previous page", $table["page"] - 1, $table["page"] <= 1) .
+    $button("&#9654;", "Next page", $table["page"] + 1, $table["page"] >= $table["pages"]) .
     "</div></div>";
 }

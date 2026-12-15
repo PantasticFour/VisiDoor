@@ -35,10 +35,10 @@ $academicYears = $crud->getAcademicYears();
   <h2 class="panel-title">Academic Year</h2>
 
   <?php if ($yearSuccess): ?>
-  <div class="alert alert-success mt-2 mb-0 py-2"><?= h($yearSuccess) ?></div>
+  <div class="alert alert-success mt-2 mb-0 py-2"><?= escapeHtml($yearSuccess) ?></div>
   <?php endif; ?>
   <?php if ($yearError): ?>
-  <div class="alert alert-danger mt-2 mb-0 py-2"><?= h($yearError) ?></div>
+  <div class="alert alert-danger mt-2 mb-0 py-2"><?= escapeHtml($yearError) ?></div>
   <?php endif; ?>
 
   <div class="table-responsive mt-3">
@@ -53,7 +53,7 @@ $academicYears = $crud->getAcademicYears();
       <tbody>
         <?php foreach ($academicYears as $year): ?>
         <tr>
-          <td><?= h($year["academic_year"]) ?></td>
+          <td><?= escapeHtml($year["academic_year"]) ?></td>
           <td><?= $year["is_current"] ? "Current" : "" ?></td>
           <td>
             <?php if (!$year["is_current"]): ?>
@@ -61,7 +61,7 @@ $academicYears = $crud->getAcademicYears();
               method="POST"
               action=""
               class="m-0"
-              onsubmit="return confirm('New visits will be logged under <?= h($year["academic_year"]) ?>. Continue?')"
+              onsubmit="return confirm('New visits will be logged under <?= escapeHtml($year["academic_year"]) ?>. Continue?')"
             >
               <input type="hidden" name="action" value="set_year" />
               <input type="hidden" name="academic_year_id" value="<?= (int) $year["academic_year_id"] ?>" />

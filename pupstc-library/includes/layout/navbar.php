@@ -80,7 +80,7 @@
           <div class="modal-body">
             <?php if (!empty($loginError)): ?>
             <div class="alert alert-danger py-2 small" role="alert">
-              <?= htmlspecialchars($loginError, ENT_QUOTES, "UTF-8") ?>
+              <?= escapeHtml($loginError) ?>
             </div>
             <?php endif; ?>
 
@@ -98,7 +98,7 @@
                   id="adminUsername"
                   placeholder="Enter username"
                   name="username"
-                  value="<?= htmlspecialchars($loginUser ?? "", ENT_QUOTES, "UTF-8") ?>"
+                  value="<?= escapeHtml($loginUser ?? "") ?>"
                   required
                 />
               </div>
