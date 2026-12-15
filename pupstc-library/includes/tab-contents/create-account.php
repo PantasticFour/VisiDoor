@@ -1,8 +1,8 @@
 <?php if ($accountSuccess): ?>
-    <div class="alert alert-success"><?= htmlspecialchars($accountSuccess, ENT_QUOTES, 'UTF-8') ?></div>
+    <div class="alert alert-success"><?= escapeHtml($accountSuccess) ?></div>
 <?php endif; ?>
 <?php if ($accountError): ?>
-    <div class="alert alert-danger"><?= htmlspecialchars($accountError, ENT_QUOTES, 'UTF-8') ?></div>
+    <div class="alert alert-danger"><?= escapeHtml($accountError) ?></div>
 <?php endif; ?>
 
 <div class="content-panel account-section">
